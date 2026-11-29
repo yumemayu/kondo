@@ -167,6 +167,8 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <dialog id="familyDialog" aria-labelledby="familyTitle">
 <h3 id="familyTitle">家族スペース</h3>
 <p class="muted" id="familyHint"></p>
+<label id="joinNameField" hidden>ニックネーム <input id="joinName" maxlength="30" autocomplete="nickname"></label>
+<p id="memberNames" hidden></p>
 <label id="setupField">初回セットアップコード <input id="setupCode" type="password" autocomplete="off"></label>
 <div class="row"><button id="createFamily">家族スペースを作る</button><button id="joinFamily" hidden>招待を承認する</button><button id="makeInvite" hidden>家族を招待する</button><button id="closeFamily">閉じる</button></div>
 <label id="inviteResult" hidden>招待リンク <input id="inviteLink" readonly><button id="copyInvite">コピー</button><a id="lineInvite" target="_blank" rel="noopener noreferrer">LINEで送る</a></label>
@@ -189,6 +191,9 @@ const groups = {
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  "ニックネーム":"Nickname",
+  "ニックネームを入力してください。":"Enter a nickname.",
+  "参加メンバー":"Family members",
   "過去のおでかけを記録": "Record a past outing",
   "場所の名前": "Place name",
   "日付未設定": "Date unknown",
@@ -382,6 +387,7 @@ const personalEntries = () => saved.entries || samples;
 let entries = personalEntries();
 let family = null;
 let familyBusy = false;
+let supportsMemberNames = false;
 // Set this to the URL of the dedicated Apps Script web app.
 const GAS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyzRXUAMfp5kLxefHIvR8eEWxigWOA0_3eWcKl7PJd6dUr0Selm2IoHHRbMoqt8WK6bmQ/exec';
 const familyEnabled = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(GAS_ENDPOINT);
@@ -911,7 +917,7 @@ async function requestFamily(path, data = {}) {
     session = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2,'0')).join('');
     localStorage.setItem(familySessionKey,session);
   }
-  if (!session && path === '/api/state') return {memberId:null};
+  if (!session && path === '/api/state' && !location.hash.startsWith('#family=')) return {memberId:null};
   const response = await fetch(GAS_ENDPOINT,{
     method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
     body:JSON.stringify({...data,action:path.slice(5),session}),
@@ -922,6 +928,7 @@ async function requestFamily(path, data = {}) {
   return result;
 }
 function acceptFamily(snapshot) {
+  supportsMemberNames = Boolean(snapshot.supportsMemberNames);
   if (!snapshot.memberId) return;
   family = snapshot;
   entries = snapshot.entries;
@@ -947,6 +954,10 @@ function showFamilyDialog() {
   $('createFamily').hidden = Boolean(family || invite);
   $('setupField').hidden = Boolean(family || invite);
   $('joinFamily').hidden = Boolean(family || !invite);
+  $('joinNameField').hidden = Boolean(family || !invite || !supportsMemberNames);
+  const names = family?.memberNames || [];
+  $('memberNames').hidden = !names.length;
+  $('memberNames').textContent = names.length ? t('参加メンバー')+' · '+names.join('、') : '';
   $('makeInvite').hidden = !family?.owner;
   $('inviteResult').hidden = true;
   $('familyNotice').textContent = '';
@@ -972,7 +983,10 @@ $('createFamily').onclick = () => familyDialogAction(async () => {
   showFamilyDialog();
 });
 $('joinFamily').onclick = () => familyDialogAction(async () => {
-  acceptFamily(await requestFamily('/api/join',{code:location.hash.slice(8)}));
+  const name = $('joinName').value.trim();
+  if (supportsMemberNames && !name) { $('familyNotice').textContent=t('ニックネームを入力してください。'); $('joinName').focus(); return; }
+  acceptFamily(await requestFamily('/api/join',{code:location.hash.slice(8),name}));
+  $('joinName').value='';
   history.replaceState(null,'',location.pathname);
   $('familyDialog').close();
 });
@@ -1001,8 +1015,8 @@ shuffleHome(); applyLanguage(); setTheme();
 if (familyEnabled) {
   $('add').disabled=true;
   requestFamily('/api/state').then(snapshot => {
-    if (snapshot.memberId) acceptFamily(snapshot);
-    else render();
+    acceptFamily(snapshot);
+    if (!snapshot.memberId) render();
     $('add').disabled=false;
     $('familyButton').hidden=false;
     if (location.hash.startsWith('#family=')) showFamilyDialog();
