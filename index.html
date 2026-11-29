@@ -113,6 +113,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <main id="main">
 <section class="home-panel" aria-labelledby="homeTitle">
 <div class="home-heading"><h2 id="homeTitle">こんど、どうする？</h2><button id="shuffleHome">入れ替え</button></div>
+<p class="muted" id="englishIntro" lang="en" hidden>Save places to go, things to buy, and ideas to try. Pick what’s next together.</p>
 <p class="muted" id="homeHint"></p>
 <button id="visitedList">行ったリスト</button>
 <div class="home-links" id="homeLinks"></div>
@@ -196,14 +197,14 @@ const english = {
   "招待が無効か、期限が切れています。": "This invitation is invalid or expired.",
   "接続できませんでした。時間をおいて再度お試しください。": "Could not connect. Please try again.",
   "ほかの人がこのカードを編集しました。カードを開き直してください。": "Someone edited this card. Close and reopen it before editing again.",
-  "こんどの家族スペースに招待しました": "Join our Kondo family space",
+  "こんどの家族スペースに招待しました": "Join our Next Together family space",
   "表示言語": "Language",
   "入れ替え": "Shuffle",
   "家から何分？（任意）": "Minutes from home (optional)",
   "写真のURL（任意）": "Photo URL (optional)",
   "家から": "From home",
   "写真にはHTTPSのURLを入力してください。": "Enter an HTTPS URL for the photo.",
-  "こんど": "Kondo",
+  "こんど": "Next Together",
   "ページを共有": "Share app",
   "設定": "Settings",
   "＋ リンク追加": "+ Add link",
@@ -305,7 +306,7 @@ const english = {
   "リンクを保存しました": "Link saved",
   "保存できませんでした。ブラウザの保存設定を確認してください。": "Could not save. Check your browser’s storage settings.",
   "カードを共有": "Share card",
-  "受け取った人は「こんど」でこのカードを保存できます。": "Recipients can save this card in Kondo.",
+  "受け取った人は「こんど」でこのカードを保存できます。": "Recipients can save this card in Next Together.",
   "カード名と元の投稿リンクを送ります。": "Share the card title and original link.",
   "アプリを開くリンクを送ります。": "Share a link to open the app.",
   "Webで公開すると、このページのリンクを送れます。": "This page can be shared after it’s published online.",
@@ -313,7 +314,7 @@ const english = {
   "選択した文章をコピーしてください。": "Copy the selected text.",
   "共有カードを読み込めませんでした。": "Could not open the shared card.",
   "共有カードを保存": "Save shared card",
-  "家族で「こんど」を使おう！": "Let’s use Kondo together!"
+  "家族で「こんど」を使おう！": "Let’s make plans with Next Together!"
 };
 const languageKey = 'kondo-language';
 let language = 'ja';
@@ -335,6 +336,7 @@ const staticAttributes = [...document.querySelectorAll('[aria-label], [placehold
 function applyLanguage() {
   document.documentElement.lang = language;
   document.title = t('こんど');
+  $('englishIntro').hidden = language !== 'en';
   $('language').value = language;
   for (const [node,original,source] of staticText) node.nodeValue = original.replace(source,t(source));
   for (const [node,attribute,source] of staticAttributes) node.setAttribute(attribute,t(source));
