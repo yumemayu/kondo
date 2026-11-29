@@ -107,9 +107,6 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 }
 #visitedList { margin:0 0 10px; }
 #budgetTotal { font-weight:700; }
-.visit-month { grid-column:1 / -1; min-width:0; }
-.visit-month h3 { margin:0 0 12px; }
-#recordPast { margin:0 0 10px; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <button class="primary add-link" id="add">＋ リンク追加</button>
@@ -118,7 +115,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <div class="home-heading"><h2 id="homeTitle">こんど、どうする？</h2><button id="shuffleHome">入れ替え</button></div>
 <p class="muted" id="englishIntro" lang="en" hidden>Save places to go, things to buy, and ideas to try. Pick what’s next together.</p>
 <p class="muted" id="homeHint"></p>
-<button id="visitedList">行ったリスト</button> <button id="recordPast">過去のおでかけを記録</button>
+<button id="visitedList">行ったリスト</button>
 <div class="home-links" id="homeLinks"></div>
 </section>
 <nav class="row" id="tabs" aria-label="リスト"></nav>
@@ -172,14 +169,6 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label id="inviteResult" hidden>招待リンク <input id="inviteLink" readonly><button id="copyInvite">コピー</button><a id="lineInvite" target="_blank" rel="noopener noreferrer">LINEで送る</a></label>
 <p id="familyNotice" role="status"></p>
 </dialog>
-<dialog id="pastDialog" aria-labelledby="pastTitle"><form id="pastForm">
-<h3 id="pastTitle">過去のおでかけを記録</h3>
-<label>場所の名前 <input id="pastPlace" required maxlength="120"></label>
-<label>行った日 <input id="pastDate" type="date" required></label>
-<label>カテゴリ <select id="pastCategory"></select></label>
-<p id="pastError" role="alert"></p>
-<div class="row"><button type="button" id="pastCancel">キャンセル</button><button class="primary">保存する</button></div>
-</form></dialog>
 <script>
 const groups = {
   おでかけ: ['旅行','公園','買い物','カフェ・ごはん','イベント','未分類'],
@@ -189,10 +178,6 @@ const groups = {
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
-  "過去のおでかけを記録": "Record a past outing",
-  "場所の名前": "Place name",
-  "日付未設定": "Date unknown",
-  "場所の名前を入力してください。": "Enter a place name.",
   "行ったリスト":"Visited places",
   "金額（円・任意）":"Price (JPY, optional)",
   "表示中の金額合計":"Total for shown prices",
@@ -383,7 +368,7 @@ let entries = personalEntries();
 let family = null;
 let familyBusy = false;
 // Set this to the URL of the dedicated Apps Script web app.
-const GAS_ENDPOINT = '';
+const GAS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyzRXUAMfp5kLxefHIvR8eEWxigWOA0_3eWcKl7PJd6dUr0Selm2IoHHRbMoqt8WK6bmQ/exec';
 const familyEnabled = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(GAS_ENDPOINT);
 const familySessionKey = 'kondo-gas-session:' + GAS_ENDPOINT;
 const themes = saved.themes || {};
@@ -547,23 +532,7 @@ function render() {
   }
   const byDate = (a,b) => (visitFilter==='visited' ? (b.visitedOn||'').localeCompare(a.visitedOn||'') : 0) || b.added.localeCompare(a.added);
   matches.sort($('sort').value==='votes' ? (a,b) => b.votes.length-a.votes.length || byDate(a,b) : byDate);
-  if (visitFilter === 'visited' && type === 'おでかけ') {
-    const months = new Map();
-    for (const item of matches.sort(byDate)) {
-      const month = /^\d{4}-\d{2}-\d{2}$/.test(item.visitedOn) ? item.visitedOn.slice(0,7) : '';
-      if (!months.has(month)) months.set(month, []);
-      months.get(month).push(item);
-    }
-    $('cards').replaceChildren(...Array.from(months, ([month,items]) => {
-      const section = element('section','','visit-month');
-      const title = month ? new Intl.DateTimeFormat(language,{year:'numeric',month:'long',timeZone:'UTC'})
-        .format(new Date(month+'-01T00:00:00Z')) : t('日付未設定');
-      const grid = element('div','','grid');
-      grid.append(...items.map(card));
-      section.append(element('h3',title),grid);
-      return section;
-    }));
-  } else $('cards').replaceChildren(...matches.map(card));
+  $('cards').replaceChildren(...matches.map(card));
   if (!matches.length) $('cards').append(element('p',t('該当するリンクはありません。'),'empty'));
 }
 const addedFormat = new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',timeZone:'Asia/Tokyo'});
@@ -782,38 +751,6 @@ form.onsubmit = async event => {
   type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
   $('editor').close(); render();
 };
-$('recordPast').onclick = () => {
-  $('pastForm').reset();
-  $('pastError').textContent='';
-  $('pastDate').max=todayInJapan();
-  $('pastDate').value=todayInJapan();
-  options($('pastCategory'),groups['おでかけ'],'未分類');
-  $('pastDialog').showModal();
-};
-$('pastCancel').onclick = () => $('pastDialog').close();
-$('pastForm').onsubmit = async event => {
-  event.preventDefault();
-  const title = $('pastPlace').value.trim();
-  if (!title) { $('pastError').textContent=t('場所の名前を入力してください。'); return; }
-  const submit = event.submitter;
-  if (submit) submit.disabled=true;
-  try {
-    const url = new URL('https://www.google.com/maps/search/');
-    url.searchParams.set('api','1');
-    url.searchParams.set('query',title);
-    const item = {
-      id:crypto.randomUUID(), title, url:url.href, type:'おでかけ', category:$('pastCategory').value,
-      labels:[], votes:[], added:new Date().toISOString(), date:'',
-      visitStatus:'visited', visitedOn:$('pastDate').value
-    };
-    if (!await commit([...entries,item],'行った日を記録しました')) {
-      $('pastError').textContent=t('保存できませんでした。');
-      return;
-    }
-    $('pastDialog').close();
-    $('visitedList').click();
-  } finally { if (submit) submit.disabled=false; }
-};
 $('add').onclick = () => openEditor();
 $('cancel').onclick = () => $('editor').close();
 $('settings').onclick = () => { setTheme(); $('preferences').showModal(); };
@@ -990,7 +927,7 @@ $('copyInvite').onclick = async () => {
   catch { input.focus(); input.select(); }
 };
 async function refreshFamily() {
-  if (familyBusy || document.visibilityState==='hidden' || $('editor').open || $('visitDialog').open || $('pastDialog').open) return;
+  if (familyBusy || document.visibilityState==='hidden' || $('editor').open || $('visitDialog').open) return;
   familyBusy=true;
   try {
     const snapshot=await requestFamily('/api/state');
