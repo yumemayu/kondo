@@ -3,6 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f4ecff">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
 <title>こんど</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2260%22%20height%3D%2260%22%20rx%3D%2216%22%20fill%3D%22%23e4d8fa%22%2F%3E%3Cg%20stroke%3D%22%23432f63%22%20stroke-width%3D%223.3%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%2213%22%20y%3D%2217%22%20width%3D%2238%22%20height%3D%2234%22%20rx%3D%228%22%20fill%3D%22%23fff9fc%22%2F%3E%3Cpath%20d%3D%22M14%2027h36M23%2013v8m18-8v8%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M32%2045c-2.9-2.8-9.3-6.5-6.2-10.5%201.7-2.2%204.5-1.6%206.2.4%201.7-2%204.5-2.6%206.2-.4%203.1%204-3.3%207.7-6.2%2010.5Z%22%20fill%3D%22%23f7a9c5%22%20stroke-width%3D%222.3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style>
@@ -191,6 +194,7 @@ const groups = {
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  "共有リンクを読み取れませんでした。":"Could not read the shared link.",
   "ニックネーム":"Nickname",
   "ニックネームを入力してください。":"Enter a nickname.",
   "参加メンバー":"Family members",
@@ -1011,6 +1015,35 @@ async function refreshFamily() {
     if (JSON.stringify(snapshot)!==JSON.stringify(family)) acceptFamily(snapshot);
   } catch {} finally { familyBusy=false; }
 }
+function openIncomingLink() {
+  const page = new URL(location.href);
+  const fragment = page.hash.startsWith('#add=');
+  if (!fragment && !page.searchParams.has('url') && !page.searchParams.has('text')) {
+    displaySharedCard();
+    return;
+  }
+  let url;
+  try {
+    url = fragment ? urlFrom(decodeURIComponent(page.hash.slice(5))) :
+      urlFrom(page.searchParams.get('url') || '') || urlFrom(page.searchParams.get('text') || '');
+  } catch {}
+  if (!url) {
+    $('status').textContent=t('共有リンクを読み取れませんでした。');
+    return;
+  }
+  openEditor();
+  field('url').value=url.href;
+  field('url').dispatchEvent(new Event('input'));
+  for (const key of ['url','text','title']) page.searchParams.delete(key);
+  if (fragment) page.hash='';
+  history.replaceState(history.state,'',page.href);
+}
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#add=') && !$('add').disabled && !$('editor').open) openIncomingLink();
+});
+if ('serviceWorker' in navigator && location.protocol==='https:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn(error)));
+}
 shuffleHome(); applyLanguage(); setTheme();
 if (familyEnabled) {
   $('add').disabled=true;
@@ -1020,7 +1053,7 @@ if (familyEnabled) {
     $('add').disabled=false;
     $('familyButton').hidden=false;
     if (location.hash.startsWith('#family=')) showFamilyDialog();
-    else displaySharedCard();
+    else openIncomingLink();
     setInterval(refreshFamily,15000);
     document.addEventListener('visibilitychange',refreshFamily);
   }).catch(() => {
@@ -1029,7 +1062,7 @@ if (familyEnabled) {
 } else {
   render();
   if (location.hash.startsWith('#family=')) $('status').textContent=t('家族共有の接続先が設定されていません。');
-  else displaySharedCard();
+  else openIncomingLink();
 }
 </script>
 </html>
