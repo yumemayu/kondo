@@ -28,6 +28,27 @@ h2 { font-size: clamp(2.1rem, 5vw, 2.75rem); }
   overflow: hidden;
   background: radial-gradient(ellipse at 18% 12%, #fff, transparent 58%), linear-gradient(145deg,#eaf0ff,#dbe5fa);
 }
+.cover-art {
+  position: absolute; inset: 0; display: grid; align-content: center; justify-items: center;
+  gap: 8px; padding: 12px 16px; color: var(--cover-ink);
+  background: radial-gradient(circle, currentColor 1px, transparent 1.5px) 0 0 / 23px 23px;
+}
+.cover-art::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(135deg, #ffffff6b, transparent 45%, #ffffff45);
+}
+.cover-icon, .cover-title { position: relative; background: var(--cover-paper); }
+.cover-icon {
+  display: grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 32%;
+  font-size: clamp(1.3rem, 4vw, 2.4rem); font-weight: 700; line-height: 1;
+  box-shadow: 0 4px 10px #22222215;
+}
+.cover-title {
+  border-radius: 8px; padding: 3px 8px; text-align: center; font-size: clamp(.72rem, 2.4vw, 1.05rem);
+  font-weight: 700; line-height: 1.35; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.cover-photo .cover-art { visibility: hidden; }
 .cover-photo::after {
   content: "";
   position: absolute;
@@ -101,6 +122,9 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .home-links button { display:block; width:100%; padding:0; overflow:hidden; }
 .home-links strong { display:block; padding:8px 10px; }
 .home-links small { display:block; padding:0 10px 9px; }
+.home-links { grid-template-columns: minmax(0,1fr); }
+.home-hero { width: min(100%, 560px); margin-inline: auto; }
+.home-links .home-decision { width: auto; margin-top: 10px; padding: 9px 14px; }
 .home-cover { aspect-ratio: 16/9; font-size:1.7rem; }
 @media(max-width:480px) {
   .add-link { right:50%; transform:translateX(50%); min-width:min(240px,calc(100% - 32px)); }
@@ -220,6 +244,7 @@ const groups = {
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  'みんなの行きたい第1位': 'Top family pick',
   "こんどをインストール":"Install Next Together",
   "インストール":"Install",
   "共有メニューから「ホーム画面に追加」を選びます。":"Open the Share menu and select Add to Home Screen.",
@@ -524,35 +549,55 @@ function shuffleHome() {
 function travelLabel(minutes) {
   return language === 'en' ? minutes+' min from home' : '家から'+minutes+'分';
 }
+function homeFeature(items, today) {
+  const outings = items.filter(item => item.type === 'おでかけ');
+  const planned = outings.filter(item => visitStatus(item) === 'planned');
+  const upcoming = planned.filter(item => item.date && item.date >= today)
+    .sort((a,b) => a.date.localeCompare(b.date))[0] || planned.find(item => !item.date);
+  if (upcoming) return {item: upcoming, kind: 'upcoming'};
+  const favorite = outings.filter(item => visitStatus(item) === 'candidate' && item.votes.length)
+    .sort((a,b) => b.votes.length - a.votes.length)[0];
+  return favorite ? {item: favorite, kind: 'favorite'} : null;
+}
 function renderHome() {
-  const today = todayInJapan();
-  const upcoming = entries.filter(item => (item.type !== 'おでかけ' || visitStatus(item)==='planned') && item.date && item.date >= today)
-    .sort((a,b) => a.date.localeCompare(b.date))[0]
-    || entries.find(item => item.type==='おでかけ' && visitStatus(item)==='planned' && !item.date);
-  const remaining = entries.filter(item => item.id !== upcoming?.id);
-  const byId = new Map(remaining.map(item => [item.id,item]));
+  const feature = homeFeature(entries,todayInJapan());
+  const byId = new Map(entries.filter(item => item.type !== 'おでかけ' || visitStatus(item) !== 'visited')
+    .map(item => [item.id,item]));
   const ordered = [...new Set([...discoveryIds,...byId.keys()])].map(id => byId.get(id)).filter(Boolean);
-  const picks = upcoming ? [upcoming,...ordered.slice(0,1)] : ordered.slice(0,2);
-  $('shuffleHome').hidden = ordered.length <= (upcoming ? 1 : 2);
-  $('homeHint').textContent = picks.length ? '' : t('気になるリンクを保存して、次の予定を決めよう。');
-  $('homeHint').hidden = Boolean(picks.length);
-  $('homeLinks').replaceChildren(...picks.map(item => {
-    const button = element('button','');
-    button.append(makeCover(item,'home-cover'),element('strong',displayTitle(item)));
-    if (item.id === upcoming?.id) button.append(element('small',t('次の予定')+' · '+(item.date || t('日程未定'))));
-    else if (item.travelMinutes != null) button.append(element('small',travelLabel(item.travelMinutes)));
-    button.onclick = () => {
-      type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
-      render();
-      const target = document.getElementById('entry-'+item.id);
-      if (target) {
-        target.dataset.highlight = '';
-        target.focus();
-        target.scrollIntoView({block:'center'});
-      }
-    };
-    return button;
-  }));
+  const item = feature?.item || ordered[0];
+  $('shuffleHome').hidden = Boolean(feature) || ordered.length <= 1;
+  $('homeHint').textContent = item ? '' : t('気になるリンクを保存して、次の予定を決めよう。');
+  $('homeHint').hidden = Boolean(item);
+  const homeLinks = $('homeLinks');
+  homeLinks.replaceChildren();
+  if (!item) return;
+  const hero = element('div','','home-hero');
+  const button = element('button','');
+  button.append(makeCover(item,'home-cover'),element('strong',displayTitle(item)));
+  if (feature?.kind === 'upcoming') {
+    button.append(element('small',t('次の予定')+' · '+(item.date || t('日程未定'))));
+  } else if (feature?.kind === 'favorite') {
+    button.append(element('small',t('みんなの行きたい第1位')+' · ♡ '+item.votes.length));
+  } else if (item.travelMinutes != null) {
+    button.append(element('small',travelLabel(item.travelMinutes)));
+  }
+  button.onclick = () => {
+    type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
+    render();
+    const target = document.getElementById('entry-'+item.id);
+    if (target) {
+      target.dataset.highlight = '';
+      target.focus();
+      target.scrollIntoView({block:'center'});
+    }
+  };
+  hero.append(button);
+  if (feature?.kind === 'favorite') {
+    const decide = element('button',t('行くに決める'),'primary home-decision');
+    decide.onclick = () => openVisit(item,'planned');
+    hero.append(decide);
+  }
+  homeLinks.append(hero);
 }
 $('visitedList').onclick = () => {
   type='おでかけ'; category='すべて'; visitFilter='visited'; selectedLabels.clear();
@@ -641,8 +686,22 @@ function lookupPreviewImage(value) {
   }
   return previewImages.get(key);
 }
+const coverStyles = new Map([
+  ['旅行',['✈︎','#e4e8ff','#515b9b']], ['公園',['♧','#dcf1e6','#386c55']],
+  ['買い物',['◇','#fbe4ef','#9a5273']], ['カフェ・ごはん',['☕︎','#fbe7d9','#895a42']],
+  ['イベント',['✦','#faedca','#846225']], ['服・小物',['◇','#fbe4ef','#9a5273']],
+  ['おもちゃ',['★','#faedca','#846225']], ['暮らし',['⌂','#e0edf8','#436683']],
+  ['レシピ',['♨︎','#fbe7d9','#895a42']], ['工作',['✂︎','#eae2f9','#72568c']],
+  ['おうち遊び',['⌂','#e0edf8','#436683']]
+]);
 function makeCover(item, className = '') {
-  const cover = element('div',({旅行:'✈',公園:'♧',買い物:'◇'})[item.category] || '↗','cover '+className);
+  const cover = element('div','','cover '+className);
+  const [icon,paper,ink] = coverStyles.get(item.category) || ['✧','#ece8f6','#685782'];
+  cover.style.setProperty('--cover-paper',paper);
+  cover.style.setProperty('--cover-ink',ink);
+  const art = element('div','','cover-art');
+  art.append(element('span',icon,'cover-icon'),element('span',displayTitle(item),'cover-title'));
+  cover.append(art);
   cover.setAttribute('aria-hidden','true');
   const page = item.url && urlFrom(item.url);
   const officialPhoto = page && /^(www\.)?paipunokemuri\.com$/i.test(page.hostname) &&
@@ -659,7 +718,7 @@ function makeCover(item, className = '') {
     image.referrerPolicy = 'no-referrer';
     image.onerror = () => { image.remove(); cover.classList.remove('cover-photo'); };
     cover.append(image);
-    cover.classList.add('cover-photo');
+    image.onload = () => cover.classList.add('cover-photo');
     image.src = photo;
   };
   if (photo) show(photo);
@@ -1048,7 +1107,12 @@ function displaySharedCard() {
   syncTravelField();
 }
 window.addEventListener('hashchange',displaySharedCard);
-$('shuffleHome').onclick = () => { shuffleHome(); renderHome(); };
+$('shuffleHome').onclick = () => {
+  const previous = discoveryIds.find(id => entries.some(item => item.id === id && (item.type !== 'おでかけ' || visitStatus(item) !== 'visited')));
+  shuffleHome();
+  if (previous) discoveryIds = discoveryIds.filter(id => id !== previous).concat(previous);
+  renderHome();
+};
 async function requestFamily(path, data = {}) {
   let session = localStorage.getItem(familySessionKey);
   if (!session && path !== '/api/state') {
