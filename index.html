@@ -644,7 +644,12 @@ function lookupPreviewImage(value) {
 function makeCover(item, className = '') {
   const cover = element('div',({旅行:'✈',公園:'♧',買い物:'◇'})[item.category] || '↗','cover '+className);
   cover.setAttribute('aria-hidden','true');
-  const photo = item.imageUrl || (!item.url && demoPhotos.get(item.id));
+  const page = item.url && urlFrom(item.url);
+  const officialPhoto = page && /^(www\.)?paipunokemuri\.com$/i.test(page.hostname) &&
+    /^\/atami\/?$/.test(page.pathname) && !page.port && page.protocol==='https:'
+    ? 'https://paipunokemuri.com/wp/wp-content/uploads/2025/04/ata_rooms4C.webp'
+    : '';
+  const photo = item.imageUrl || officialPhoto || (!item.url && demoPhotos.get(item.id));
   const show = photo => {
     if (!photo) return;
     const image = new Image(700,470);
