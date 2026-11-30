@@ -149,7 +149,10 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #tabs button:nth-child(2)::before { content:"♡" / ""; }
 #tabs button:nth-child(3)::before { content:"✦" / ""; }
 .card-delete { color:#982f50; margin-inline-start:auto; }
-.actions .card-icon { display:inline-grid; place-items:center; width:44px; min-height:44px; padding:0; border-radius:12px; }
+.card { display:flex; flex-direction:column; }
+.card > .cover { flex-shrink:0; }
+.card-footer { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:auto; padding:10px 14px; border-top:1px solid var(--line); }
+.card-footer .card-icon { display:inline-grid; place-items:center; width:44px; min-height:44px; padding:0; border-radius:12px; }
 .card-icon svg { width:20px; height:20px; }
 
 #budgetTotal { font-weight:700; }
@@ -869,7 +872,8 @@ function card(item) {
   }
   const edit = cardIcon('編集','M4 20l4-.8L20 7l-3-3L5 16z M15 6l3 3');
   edit.onclick = () => openEditor(item);
-  actions.append(edit);
+  const footer = element('div','','card-footer');
+  footer.append(edit);
   if (postEmbed(url) || pinterestId(url)) {
     const preview = element('button',t('投稿をプレビュー'));
     preview.onclick=()=>showPostPreview(url);
@@ -878,7 +882,7 @@ function card(item) {
   if (url) {
     const share = cardIcon('LINEで送る','M12 15V3 M8 7l4-4 4 4 M7 11H5v10h14V11h-2');
     share.onclick = () => showShare(item);
-    actions.append(share);
+    footer.append(share);
   }
   if (url) {
     const link = element('a',video ? t('元の投稿で見る ↗') : t('元リンク ↗'));
@@ -915,6 +919,7 @@ function card(item) {
     inside.append(tags,actions);
     article.append(makeCover(item),inside);
   }
+  article.append(footer);
   return article;
 }
 async function commit(next, message) {
