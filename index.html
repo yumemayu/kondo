@@ -270,9 +270,18 @@ const groups = {
   ほしいもの: ['服・小物','おもちゃ','暮らし','未分類'],
   アイディア: ['レシピ','工作','おうち遊び','未分類']
 };
+const baseOutingCategories = [...groups['おでかけ']];
+function setOutingCategories(expanded) {
+  const categories = [...baseOutingCategories];
+  if (expanded) categories.splice(categories.indexOf('公園')+1,0,'プレイグラウンド','室内施設');
+  groups['おでかけ'] = categories;
+}
+setOutingCategories(true);
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  'プレイグラウンド':'Playgrounds',
+  '室内施設':'Indoor venues',
   '絞り込み・並び替え':'Filter and sort',
   'カードを削除':'Delete card',
   'このカードを削除しますか？':'Delete this card?',
@@ -753,6 +762,7 @@ async function lookupMetadata(url) {
 }
 const coverStyles = new Map([
   ['旅行',['✈︎','#e4e8ff','#515b9b']], ['公園',['♧','#dcf1e6','#386c55']],
+  ['プレイグラウンド',['☆','#faedca','#846225']], ['室内施設',['⌂','#e0edf8','#436683']],
   ['買い物',['◇','#fbe4ef','#9a5273']], ['カフェ・ごはん',['☕︎','#fbe7d9','#895a42']],
   ['イベント',['✦','#faedca','#846225']], ['服・小物',['◇','#fbe4ef','#9a5273']],
   ['おもちゃ',['★','#faedca','#846225']], ['暮らし',['⌂','#e0edf8','#436683']],
@@ -982,6 +992,32 @@ function options(select, values, current) {
   select.replaceChildren(...values.map(value => new Option(t(value),value)));
   select.value=current;
 }
+let suggestEditorCategory = false;
+const outingCategoryRules = [
+  ['室内施設', /屋内|室内|室内遊び場|indoor|キッズパーク/iu],
+  ['プレイグラウンド', /プレイグラウンド|遊び場|遊具|アスレチック|playground/iu],
+  ['旅行', /ホテル|旅館|温泉|宿泊|hotel|ryokan|onsen|jalan\.net/iu],
+  ['公園', /公園|(?:^|[\s/.-])park(?:$|[\s/.-])/iu],
+  ['カフェ・ごはん', /カフェ|レストラン|cafe|restaurant/iu],
+  ['イベント', /イベント|イルミネーション|企画展|フェス|illumination|events?/iu],
+  ['買い物', /ショッピング|アウトレット|shopping|outlet/iu]
+];
+function suggestOutingCategory(url, title, choices) {
+  let path = url ? url.hostname+' '+url.pathname : '';
+  try { path = decodeURIComponent(path); } catch {}
+  const sources = [title,path];
+  for (const source of sources) {
+    const match = outingCategoryRules.find(([name,pattern]) => choices.includes(name) && pattern.test(source));
+    if (match) return match[0];
+  }
+  return '未分類';
+}
+function updateCategorySuggestion() {
+  if (!suggestEditorCategory || field('type').value !== 'おでかけ') return;
+  field('category').value = suggestOutingCategory(urlFrom(field('url').value),field('title').value,groups['おでかけ']);
+}
+field('category').onchange = () => { suggestEditorCategory = false; };
+field('title').oninput = updateCategorySuggestion;
 function syncTravelField() {
   const show = field('type').value==='おでかけ';
   $('travelField').hidden = !show;
@@ -992,6 +1028,8 @@ function syncTravelField() {
 }
 field('type').onchange = () => {
   options(field('category'),groups[field('type').value],'未分類');
+  suggestEditorCategory = !editing;
+  updateCategorySuggestion();
   syncTravelField();
 };
 form.addEventListener('invalid', event => {
@@ -1000,6 +1038,7 @@ form.addEventListener('invalid', event => {
 }, true);
 function openEditor(item) {
   editing=item || null;
+  suggestEditorCategory = !item && (category==='すべて' || category==='未分類');
   form.reset();
   $('editorDetails').open=Boolean(item);
   $('deleteCard').hidden = !item || Boolean(family && (!family.owner || !family.supportsCardDeletion));
@@ -1038,6 +1077,7 @@ field('url').oninput = () => {
   const url = urlFrom(field('url').value);
   $('source').textContent = url ? t(linkSource(url)) : '';
   $('editorPreview').hidden = !(postEmbed(url) || pinterestId(url));
+  updateCategorySuggestion();
 };
 form.onsubmit = async event => {
   event.preventDefault();
@@ -1241,6 +1281,7 @@ function acceptFamily(snapshot) {
   supportsMemberNames = Boolean(snapshot.supportsMemberNames);
   if (!snapshot.memberId) return;
   family = snapshot;
+  setOutingCategories(Boolean(snapshot.supportsExpandedOutingCategories));
   entries = snapshot.entries;
   $('person').parentElement.hidden = true;
   render();
