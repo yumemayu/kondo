@@ -142,6 +142,11 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .idea-pick-actions h3 { margin:0; }
 #ideaPick .idea-open { display:block; width:100%; max-width:360px; padding:0; overflow:hidden; text-align:left; }
 .idea-open strong { display:block; padding:8px 12px; }
+#activeFilters { margin:0 0 12px; align-items:center; }
+#activeFilterText { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; flex:1; }
+#activeFilters button { flex:none; }
+#homeQuick { margin-top:12px; justify-content:center; }
+#previewOriginal { display:inline-flex; min-height:44px; align-items:center; padding:6px 12px; border-radius:12px; background:var(--accent); color:var(--accent-text); font-weight:700; }
 #listFilters { margin:12px 0; }
 #listFilters summary { cursor:pointer; padding:9px 13px; width:fit-content; border:1px solid var(--line); border-radius:12px; background:#fff; font-weight:700; }
 #categories { margin-top:8px; }
@@ -191,6 +196,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <p class="muted" id="englishIntro" lang="en" hidden>Save places to go, things to buy, and ideas to try. Pick what’s next together.</p>
 <p class="muted" id="homeHint"></p>
 <div class="home-links" id="homeLinks"></div>
+<div class="row" id="homeQuick" hidden></div>
 <div class="home-history">
   <button id="visitedList">行ったリスト</button>
   <button id="recordPast">過去のおでかけを記録</button>
@@ -206,6 +212,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <div class="row" id="labels" aria-label="ラベル"></div>
 <div class="row tools"><label>並び順 <select id="sort"><option value="recent">新しく追加した順</option><option value="votes">投票が多い順</option></select></label><label>投票する人 <select id="person"><option value="わたし">わたし</option><option value="家族1">家族1</option><option value="家族2">家族2</option><option value="家族3">家族3</option></select></label></div>
 </details>
+<div class="row" id="activeFilters" hidden><span id="activeFilterText"></span><button id="clearFilters">条件を解除</button></div>
 <div class="status muted" role="status" id="status"></div>
 <section id="ideaPick" aria-label="こんど試してみる？" hidden></section>
 <section class="grid" id="cards" aria-label="保存したリンク"></section>
@@ -266,6 +273,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 </form></dialog>
 <dialog id="postPreview" aria-labelledby="postPreviewTitle">
 <h3 id="postPreviewTitle">投稿のプレビュー</h3>
+<p id="previewSaved" role="status" hidden>リンクを保存しました。</p>
 <div id="previewFrame"></div>
 <p class="muted">表示されない場合は元の投稿を開いてください。</p>
 <div class="row"><a id="previewOriginal" target="_blank" rel="noopener noreferrer">元の投稿を開く</a><button id="closePreview">閉じる</button></div>
@@ -286,6 +294,14 @@ setOutingCategories(true);
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  'オーナーとして参加中':'Joined as owner',
+  '家族メンバーとして参加中':'Joined as a family member',
+  '家族への招待は、オーナーの「家族スペース」から送れます。':'To invite family, open Family Space as the owner.',
+  '近くのおでかけ候補':'Nearby outing idea',
+  '条件を解除':'Clear filters',
+  '＋ このカテゴリに追加':'＋ Add to this category',
+  'リンクを保存しました。':'Link saved.',
+  '「こんど」を開く':'Open Next Together',
   'こんど試してみる？':'Try this next?',
   'もう1つ見る':'Show another idea',
   'プレイグラウンド':'Playgrounds',
@@ -619,6 +635,24 @@ function homeFeature(items, today) {
 }
 function renderHome() {
   const feature = homeFeature(entries,todayInJapan());
+  const quick = $('homeQuick');
+  const nearby = feature?.kind === 'upcoming' ? null : entries
+    .filter(item => item.type === 'おでかけ' && visitStatus(item) === 'candidate' &&
+      Number.isFinite(item.travelMinutes) && item.travelMinutes <= 30)
+    .sort((a,b) => b.votes.length-a.votes.length || a.travelMinutes-b.travelMinutes)[0];
+  quick.hidden = !nearby;
+  quick.replaceChildren();
+  if (nearby) {
+    const button = element('button',t('近くのおでかけ候補')+' · '+travelLabel(nearby.travelMinutes));
+    button.onclick = () => {
+      type=nearby.type; category=nearby.category; visitFilter='all'; selectedLabels.clear();
+      $('listFilters').open=false;
+      render();
+      $('entry-'+nearby.id)?.focus();
+      $('entry-'+nearby.id)?.scrollIntoView({block:'start'});
+    };
+    quick.append(button);
+  }
   const byId = new Map(entries.filter(item => item.type !== 'おでかけ' || visitStatus(item) !== 'visited')
     .map(item => [item.id,item]));
   const ordered = [...new Set([...discoveryIds,...byId.keys()])].map(id => byId.get(id)).filter(Boolean);
@@ -697,11 +731,27 @@ function renderIdeaPick(ideas, shuffle = false) {
   };
   section.append(header,open);
 }
+$('clearFilters').onclick = () => {
+  category='すべて'; visitFilter='all'; selectedLabels.clear();
+  $('sort').value='recent';
+  $('listFilters').open=false;
+  render();
+  $('listFiltersTitle').focus();
+};
 function render(shuffleIdea = false) {
   renderHome();
   $('heading').textContent = category === 'すべて' ? t(type) : t(type)+' › '+t(category);
-  const filterCount = selectedLabels.size + Number(category !== 'すべて') + Number(visitFilter !== 'all') + Number($('sort').value !== 'recent');
-  $('listFiltersTitle').textContent = t('絞り込み・並び替え')+(filterCount ? ' · '+filterCount : '');
+  const filters = [
+    category === 'すべて' ? '' : t(category),
+    visitFilter === 'all' ? '' : t(visitNames[visitFilter]),
+    ...[...selectedLabels].map(t),
+    $('sort').value === 'recent' ? '' : t('投票が多い順')
+  ].filter(Boolean);
+  $('listFiltersTitle').textContent = t('絞り込み・並び替え');
+  $('activeFilters').hidden = !filters.length;
+  $('activeFilterText').textContent = filters.join(' · ');
+  $('activeFilterText').title = filters.join(' · ');
+  $('add').textContent = t(category === 'すべて' ? '＋ リンク追加' : '＋ このカテゴリに追加');
   $('tabs').replaceChildren(...Object.keys(groups).map(name => chip(t(name),type===name,() => {
     type=name; category='すべて'; visitFilter='all'; selectedLabels.clear();
     $('listFilters').open=false;
@@ -854,7 +904,8 @@ function postEmbed(url) {
   return id ? 'https://www.youtube-nocookie.com/embed/'+id : '';
 
 }
-function showPostPreview(url) {
+function showPostPreview(url, justSaved = false) {
+  $('previewSaved').hidden = !justSaved;
   const embed = postEmbed(url);
   const pin = pinterestId(url);
   if (!embed && !pin) return;
@@ -1171,7 +1222,7 @@ form.onsubmit = async event => {
       card.focus({preventScroll:true});
       card.scrollIntoView({block:'start'});
     }
-    if (!editing && threadsPost(url)) showPostPreview(url);
+    if (!editing && (postEmbed(url) || pinterestId(url))) showPostPreview(url,true);
   } finally { submit.disabled = false; }
 };
 $('recordPast').onclick = () => {
@@ -1250,11 +1301,11 @@ function showShare(item) {
   const labels = item?.labels.slice(0,12).map(label => label.slice(0,40)).join('・');
   const message = item
     ? [t('こんど')+'｜'+item.title, t(item.type)+' › '+t(item.category), labels, cardLink || item.url].filter(Boolean).join('\n')
-    : page ? t('家族で「こんど」を使おう！')+'\n'+page.href : '';
+    : page ? t('「こんど」を開く')+'\n'+page.href : '';
   $('shareHeading').textContent = item ? t('カードを共有') : t('ページを共有');
   $('shareHint').textContent = item
     ? (cardLink ? t('受け取った人は「こんど」でこのカードを保存できます。') : t('カード名と元の投稿リンクを送ります。'))
-    : (page ? t('アプリを開くリンクを送ります。') : t('Webで公開すると、このページのリンクを送れます。'));
+    : (page ? t('家族への招待は、オーナーの「家族スペース」から送れます。') : t('Webで公開すると、このページのリンクを送れます。'));
   $('shareText').value = message;
   $('shareText').hidden = !message;
   $('shareText').labels[0].hidden = !message;
@@ -1351,9 +1402,10 @@ function showFamilyDialog() {
   $('memberNames').hidden = !names.length;
   $('memberNames').textContent = names.length ? t('参加メンバー')+' · '+names.join('、') : '';
   $('makeInvite').hidden = !family?.owner;
+  $('makeInvite').classList.toggle('primary',Boolean(family?.owner));
   $('inviteResult').hidden = true;
   $('familyNotice').textContent = '';
-  $('familyHint').textContent = t(family ? '家族でカードと票を共有しています。' : invite
+  $('familyHint').textContent = t(family ? (family.owner ? 'オーナーとして参加中' : '家族メンバーとして参加中') : invite
     ? '招待を承認すると、このブラウザから家族のカードに投票できます。'
     : '空の家族スペースを作成します。個人のカードはこのブラウザに残ります。');
   if (!$('familyDialog').open) $('familyDialog').showModal();
