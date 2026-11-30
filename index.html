@@ -121,6 +121,9 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #installApp { min-height:44px; font-weight:700; }
 #installHelp { flex-basis:100%; margin:0; }
 #previewFrame iframe { display:block; width:100%; height:min(470px, 54dvh); border:0; }
+.social-card-media { margin:0 0 12px; }
+.social-card-media img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; }
+.social-card-media iframe { display:block; width:100%; height:290px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -667,6 +670,35 @@ function showPostPreview(url) {
 $('closePreview').onclick=()=>$('postPreview').close();
 $('postPreview').addEventListener('close',()=>$('previewFrame').replaceChildren());
 $('editorPreview').onclick=()=>showPostPreview(urlFrom(field('url').value));
+function socialCardMedia(item,url) {
+  const embed = postEmbed(url);
+  if (!item.imageUrl && !embed) return null;
+  const media = element('div','','social-card-media');
+  const youtube = embed.match(/^https:\/\/www\.youtube-nocookie\.com\/embed\/([\w-]{11})$/);
+  if (item.imageUrl || youtube) {
+    const img = new Image();
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    img.onerror = () => {
+      img.remove();
+      if (!embed) media.remove();
+      else appendSocialFrame(media,embed);
+    };
+    img.src = item.imageUrl || 'https://i.ytimg.com/vi/'+youtube[1]+'/hqdefault.jpg';
+    media.append(img);
+  } else appendSocialFrame(media,embed);
+  return media;
+}
+function appendSocialFrame(media,embed) {
+  const frame = document.createElement('iframe');
+  frame.title = t('投稿のプレビュー');
+  frame.loading = 'lazy';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.src = embed;
+  media.append(frame);
+}
 function card(item) {
   const url = item.url && urlFrom(item.url);
   const video = url && videoSource(url);
@@ -726,13 +758,15 @@ function card(item) {
     actions.append(link);
   }
   const title = element('h3',displayTitle(item));
-  if (video) {
+  if (video || postEmbed(url)) {
     const heading = element('div','','video-heading');
     const icon = element('span','▶','cover video-mark');
     icon.setAttribute('aria-hidden','true');
     const text = element('div','');
-    text.append(element('small',t(video)),title,meta);
+    text.append(element('small',t(video || linkSource(url))),title,meta);
     heading.append(icon,text);
+    const media = socialCardMedia(item,url);
+    if (media) inside.append(media);
     inside.append(heading,tags,actions);
     article.append(inside);
   } else {
