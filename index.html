@@ -536,10 +536,17 @@ function videoSource(url) {
   }
   return '';
 }
+function threadsPost(url) {
+  if (!url || !/^(?:www\.)?threads\.(?:com|net)$/i.test(url.hostname)) return '';
+  return url.pathname.match(/^\/@[\w.]+\/post\/[\w-]+\/?$/)?.[0].replace(/\/$/,'') || '';
+}
 function linkSource(url) {
+  if (threadsPost(url)) return 'Threads';
   return videoSource(url) || (instagram(url) ? 'Instagram' : pinterestId(url) || url.hostname==='pin.it' ? 'Pinterest' : url.hostname);
 }
 function canonical(url) {
+  const thread = threadsPost(url);
+  if (thread) return 'https://www.threads.com'+thread;
   return instagram(url) ? 'https://www.instagram.com' + url.pathname.replace(/\/+$/, '') : url.href;
 }
 function saveState() {
@@ -777,6 +784,8 @@ function makeCover(item, className = '') {
 }
 function postEmbed(url) {
   if (!url) return '';
+  const thread = threadsPost(url);
+  if (thread) return 'https://www.threads.com'+thread+'/embed';
   const path = url.pathname;
   const host = url.hostname;
   if (instagram(url)) {
@@ -1044,7 +1053,7 @@ form.onsubmit = async event => {
     price:field('type').value==='ほしいもの' && Number.isSafeInteger(field('price').valueAsNumber) ? field('price').valueAsNumber : null,
     travelMinutes:field('type').value==='おでかけ' && Number.isInteger(minutes) && minutes>=0 ? minutes : null,
     id:editing?.id || crypto.randomUUID(),version:editing?.version,
-    title:field('title').value.trim() || (url && (videoSource(url) || instagram(url) ? (language==='en' ? t(linkSource(url))+' post' : linkSource(url)+'の投稿') : url.hostname)) || t('タイトル未設定'),
+    title:field('title').value.trim() || (url && (videoSource(url) || instagram(url) || threadsPost(url) ? (language==='en' ? t(linkSource(url))+' post' : linkSource(url)+'の投稿') : url.hostname)) || t('タイトル未設定'),
     url:url?.href || '',type:field('type').value,category:field('category').value,
     labels:[...new Set(field('labels').value.split(/[,、，]/).map(label => label.trim()).filter(Boolean))],
     votes:editing?.votes || [],added:editing?.added || new Date().toISOString(),date:field('date').value
@@ -1072,6 +1081,13 @@ form.onsubmit = async event => {
     }
     type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
     $('editor').close(); render();
+    const card = $('entry-'+item.id);
+    if (card) {
+      card.dataset.highlight = '';
+      card.focus({preventScroll:true});
+      card.scrollIntoView({block:'start'});
+    }
+    if (!editing && threadsPost(url)) showPostPreview(url);
   } finally { submit.disabled = false; }
 };
 $('recordPast').onclick = () => {
@@ -1311,8 +1327,11 @@ function openIncomingLink() {
   }
   let url;
   try {
-    url = fragment ? urlFrom(decodeURIComponent(page.hash.slice(5))) :
-      urlFrom(page.searchParams.get('url') || '') || urlFrom(page.searchParams.get('text') || '');
+    const payloads = fragment ? [decodeURIComponent(page.hash.slice(5))] :
+      ['url','text','title'].map(key => page.searchParams.get(key) || '');
+    const links = payloads.flatMap(payload => (payload.match(/https?:\/\/[^\s<>]+/gi) || [])
+      .map(value => urlFrom(value.replace(/[)\]、。]+$/u,''))).filter(Boolean));
+    url = links.find(threadsPost) || links[0];
   } catch {}
   if (!url) {
     $('status').textContent=t('共有リンクを読み取れませんでした。');
