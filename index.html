@@ -116,8 +116,19 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #editorDetails { margin: 14px 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
 #editorDetails summary { cursor: pointer; font-weight: 600; color: var(--accent-text); }
 #editForm .row .primary { flex: 1; }
+#installBanner { margin: 14px auto 0; width: min(calc(100% - 28px), 1004px); padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--paper); display:flex; flex-wrap: wrap; align-items:center; gap:8px; }
+#installBanner > div { flex: 1; min-width: 120px; }
+#installApp { min-height:44px; font-weight:700; }
+#installHelp { flex-basis:100%; margin:0; }
+#previewFrame iframe { display:block; width:100%; height:min(470px, 54dvh); border:0; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
+<section id="installBanner" aria-labelledby="installHeading" hidden>
+  <div><strong id="installHeading">こんどをインストール</strong></div>
+  <button id="installApp" class="primary">インストール</button>
+  <button id="dismissInstall" aria-label="閉じる">×</button>
+  <p id="installHelp" role="status" hidden></p>
+</section>
 <button class="primary add-link" id="add">＋ リンク追加</button>
 <main id="main">
 <section class="home-panel" aria-labelledby="homeTitle">
@@ -140,6 +151,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <dialog id="editor"><form id="editForm"><h3 id="editTitle">リンクを追加</h3>
 <label>リンク <input name="url" required placeholder="https://…" inputmode="url"></label>
 <p id="source" class="muted"></p>
+<button id="editorPreview" type="button" hidden>投稿をプレビュー</button>
 <label>リスト <select name="type"></select></label>
 <label>タイトル（任意） <input name="title" maxlength="120"></label>
 <details id="editorDetails">
@@ -191,6 +203,12 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <p id="pastError" role="alert"></p>
 <div class="row"><button type="button" id="pastCancel">キャンセル</button><button class="primary">保存する</button></div>
 </form></dialog>
+<dialog id="postPreview" aria-labelledby="postPreviewTitle">
+<h3 id="postPreviewTitle">投稿のプレビュー</h3>
+<div id="previewFrame"></div>
+<p class="muted">表示されない場合は元の投稿を開いてください。</p>
+<div class="row"><a id="previewOriginal" target="_blank" rel="noopener noreferrer">元の投稿を開く</a><button id="closePreview">閉じる</button></div>
+</dialog>
 <script>
 const groups = {
   おでかけ: ['旅行','公園','買い物','カフェ・ごはん','イベント','未分類'],
@@ -200,6 +218,15 @@ const groups = {
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  "こんどをインストール":"Install Next Together",
+  "インストール":"Install",
+  "共有メニューから「ホーム画面に追加」を選びます。":"Open the Share menu and select Add to Home Screen.",
+  "Chromeのメニュー（⋮）で「アプリをインストール」または「ホーム画面に追加」を選びます。":"In Chrome’s menu (⋮), select Install app or Add to Home screen.",
+  "ブラウザのメニューでインストールを選びます。アプリ内ブラウザではSafariまたはChromeで開いてください。":"Choose Install from your browser menu. From an in-app browser, open this page in Safari or Chrome.",
+  "投稿をプレビュー":"Preview post",
+  "投稿のプレビュー":"Post preview",
+  "元の投稿を開く":"Open original post",
+  "表示されない場合は元の投稿を開いてください。":"If the preview is unavailable, open the original post.",
   "詳細を追加":"Add details",
   "共有リンクを読み取れませんでした。":"Could not read the shared link.",
   "ニックネーム":"Nickname",
@@ -607,6 +634,39 @@ function makeCover(item, className = '') {
   }
   return cover;
 }
+function postEmbed(url) {
+  if (!url) return '';
+  const path = url.pathname;
+  const host = url.hostname;
+  if (instagram(url)) {
+    const post = path.match(/^\/(p|reel|reels|tv)\/([\w-]+)\/?$/);
+    if (post) return 'https://www.instagram.com/'+(post[1]==='reels'?'reel':post[1])+'/'+post[2]+'/embed/';
+  }
+  if (/(^|\.)tiktok\.com$/i.test(host)) {
+    const post = path.match(/\/video\/(\d+)\/?$/);
+    if (post) return 'https://www.tiktok.com/player/v1/'+post[1]+'?autoplay=0';
+  }
+  if (/^(youtu\.be|(?:www\.|m\.)?youtube\.com)$/i.test(host)) {
+    const id = host==='youtu.be'?path.slice(1):path==='/watch'?url.searchParams.get('v'):path.match(/^\/(?:shorts|live)\/([\w-]+)\/?$/)?.[1];
+    if (id && /^[\w-]{11}$/.test(id)) return 'https://www.youtube-nocookie.com/embed/'+id;
+  }
+  return '';
+}
+function showPostPreview(url) {
+  const embed = postEmbed(url);
+  if (!embed) return;
+  const frame = document.createElement('iframe');
+  frame.title=t('投稿のプレビュー');
+  frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.allowFullscreen=true;
+  frame.src=embed;
+  $('previewOriginal').href=url.href;
+  $('previewFrame').replaceChildren(frame);
+  $('postPreview').showModal();
+}
+$('closePreview').onclick=()=>$('postPreview').close();
+$('postPreview').addEventListener('close',()=>$('previewFrame').replaceChildren());
+$('editorPreview').onclick=()=>showPostPreview(urlFrom(field('url').value));
 function card(item) {
   const url = item.url && urlFrom(item.url);
   const video = url && videoSource(url);
@@ -650,6 +710,11 @@ function card(item) {
   const edit = element('button',t('編集'));
   edit.onclick = () => openEditor(item);
   actions.append(edit);
+  if (postEmbed(url)) {
+    const preview = element('button',t('投稿をプレビュー'));
+    preview.onclick=()=>showPostPreview(url);
+    actions.append(preview);
+  }
   if (url) {
     const share = element('button',t('LINEで送る'));
     share.onclick = () => showShare(item);
@@ -764,6 +829,7 @@ function openEditor(item) {
 field('url').oninput = () => {
   const url = urlFrom(field('url').value);
   $('source').textContent = url ? t(linkSource(url)) : '';
+  $('editorPreview').hidden = !postEmbed(url);
 };
 form.onsubmit = async event => {
   event.preventDefault();
@@ -1057,7 +1123,38 @@ window.addEventListener('hashchange', () => {
 if ('serviceWorker' in navigator && location.protocol==='https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn(error)));
 }
+let installPrompt;
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  installPrompt=event;
+  if (!isInstalled() && !$('installBanner').dataset.dismissed) $('installBanner').hidden=false;
+});
+window.addEventListener('appinstalled',()=>{
+  installPrompt=null;
+  $('installBanner').hidden=true;
+});
+$('dismissInstall').onclick=()=>{
+  $('installBanner').dataset.dismissed='true';
+  $('installBanner').hidden=true;
+};
+$('installApp').onclick=async()=>{
+  if (installPrompt) {
+    const prompt=installPrompt;
+    installPrompt=null;
+    try { await prompt.prompt(); return; } catch {}
+  }
+  const apple=/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  $('installHelp').textContent=t(apple
+    ? '共有メニューから「ホーム画面に追加」を選びます。'
+    : /Android/.test(navigator.userAgent)
+      ? 'Chromeのメニュー（⋮）で「アプリをインストール」または「ホーム画面に追加」を選びます。'
+      : 'ブラウザのメニューでインストールを選びます。アプリ内ブラウザではSafariまたはChromeで開いてください。');
+  $('installHelp').hidden=false;
+};
 shuffleHome(); applyLanguage(); setTheme();
+$('installBanner').hidden=isInstalled();
 if (familyEnabled) {
   $('add').disabled=true;
   requestFamily('/api/state').then(snapshot => {
