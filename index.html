@@ -146,6 +146,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #installHelp { flex-basis:100%; margin:0; }
 #previewFrame iframe { display:block; width:100%; height:min(470px, 54dvh); border:0; }
 .social-card-media { margin:0 0 12px; }
+.link-description { overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
 .social-card-media img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; }
 .social-card-media iframe { display:block; width:100%; height:290px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
 </style>
@@ -503,7 +504,7 @@ function videoSource(url) {
   return '';
 }
 function linkSource(url) {
-  return videoSource(url) || (instagram(url) ? 'Instagram' : url.hostname);
+  return videoSource(url) || (instagram(url) ? 'Instagram' : pinterestId(url) || url.hostname==='pin.it' ? 'Pinterest' : url.hostname);
 }
 function canonical(url) {
   return instagram(url) ? 'https://www.instagram.com' + url.pathname.replace(/\/+$/, '') : url.href;
@@ -665,26 +666,46 @@ function displayTitle(item) {
 function displayLabel(item,label) {
   return !item.url && item.id.startsWith('demo-') ? t(label) : label;
 }
-const previewImages = new Map();
-function lookupPreviewImage(value) {
-  const url = value && urlFrom(value);
-  if (!familyEnabled || !url || url.protocol!=='https:' || url.port ||
-      !['www.jalan.net','travel.rakuten.co.jp','www.ikyu.com','www.jtb.co.jp'].includes(url.hostname)) return null;
-  url.hash='';
-  const key=url.href;
-  if (!previewImages.has(key)) {
-    const lookup=fetch(GAS_ENDPOINT,{
-      method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
-      body:JSON.stringify({action:'preview',url:key}),
-      credentials:'omit',signal:AbortSignal.timeout(10000)
-    }).then(response=>response.ok ? response.json() : null)
-      .then(result=>{
-        const image=typeof result?.imageUrl==='string' && urlFrom(result.imageUrl);
-        return image?.protocol==='https:' ? image.href : '';
-      }).catch(()=> '');
-    previewImages.set(key,lookup);
-  }
-  return previewImages.get(key);
+function youtubeId(url) {
+  if (!url || !/^(youtu\.be|(?:www\.|m\.)?youtube\.com)$/.test(url.hostname)) return '';
+  const path = url.pathname;
+  const id = url.hostname==='youtu.be' ? path.slice(1) : path==='/watch' ? url.searchParams.get('v')
+    : path.match(/^\/(?:shorts|live)\/([\w-]+)\/?$/)?.[1];
+  return id && /^[\w-]{11}$/.test(id) ? id : '';
+}
+function youtubeThumbnail(url) {
+  const id = youtubeId(url);
+  return id ? 'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg' : '';
+}
+function pinterestId(url) {
+  if (!url || !/^(?:(?:www|[a-z]{2})\.)?pinterest\.com$/.test(url.hostname)) return '';
+  return url.pathname.match(/^\/pin\/(?:[^/]+--)?(\d+)\/?$/)?.[1] || '';
+}
+async function lookupMetadata(url) {
+  if (!url || url.protocol !== 'https:' || url.port) return {};
+  const id = youtubeId(url);
+  let endpoint;
+  let options = {credentials:'omit',signal:AbortSignal.timeout(2500)};
+  if (id) {
+    endpoint = 'https://www.youtube.com/oembed?'+new URLSearchParams({
+      url:'https://www.youtube.com/watch?v='+id,format:'json'
+    });
+  } else if (familyEnabled && ['www.jalan.net','travel.rakuten.co.jp','www.ikyu.com','www.jtb.co.jp'].includes(url.hostname)) {
+    endpoint = GAS_ENDPOINT;
+    options = {...options,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      body:JSON.stringify({action:'preview',url:url.origin+url.pathname+url.search})};
+  } else return {};
+  try {
+    const response = await fetch(endpoint,options);
+    if (!response.ok) return {};
+    const result = await response.json();
+    const image = typeof result?.imageUrl === 'string' && urlFrom(result.imageUrl);
+    return {
+      title: typeof result?.title === 'string' ? result.title.trim().slice(0,120) : '',
+      description: typeof result?.description === 'string' ? result.description.trim().slice(0,500) : '',
+      imageUrl: image?.protocol === 'https:' ? image.href : ''
+    };
+  } catch { return {}; }
 }
 const coverStyles = new Map([
   ['旅行',['✈︎','#e4e8ff','#515b9b']], ['公園',['♧','#dcf1e6','#386c55']],
@@ -704,11 +725,7 @@ function makeCover(item, className = '') {
   cover.append(art);
   cover.setAttribute('aria-hidden','true');
   const page = item.url && urlFrom(item.url);
-  const officialPhoto = page && /^(www\.)?paipunokemuri\.com$/i.test(page.hostname) &&
-    /^\/atami\/?$/.test(page.pathname) && !page.port && page.protocol==='https:'
-    ? 'https://paipunokemuri.com/wp/wp-content/uploads/2025/04/ata_rooms4C.webp'
-    : '';
-  const photo = item.imageUrl || officialPhoto || (!item.url && demoPhotos.get(item.id));
+  const photo = item.imageUrl || youtubeThumbnail(page) || (!item.url && demoPhotos.get(item.id));
   const show = photo => {
     if (!photo) return;
     const image = new Image(700,470);
@@ -722,7 +739,6 @@ function makeCover(item, className = '') {
     image.src = photo;
   };
   if (photo) show(photo);
-  else lookupPreviewImage(item.url)?.then(show);
   return cover;
 }
 function postEmbed(url) {
@@ -737,20 +753,22 @@ function postEmbed(url) {
     const post = path.match(/\/video\/(\d+)\/?$/);
     if (post) return 'https://www.tiktok.com/player/v1/'+post[1]+'?autoplay=0';
   }
-  if (/^(youtu\.be|(?:www\.|m\.)?youtube\.com)$/i.test(host)) {
-    const id = host==='youtu.be'?path.slice(1):path==='/watch'?url.searchParams.get('v'):path.match(/^\/(?:shorts|live)\/([\w-]+)\/?$/)?.[1];
-    if (id && /^[\w-]{11}$/.test(id)) return 'https://www.youtube-nocookie.com/embed/'+id;
-  }
-  return '';
+  const id = youtubeId(url);
+  return id ? 'https://www.youtube-nocookie.com/embed/'+id : '';
+
 }
 function showPostPreview(url) {
   const embed = postEmbed(url);
-  if (!embed) return;
+  const pin = pinterestId(url);
+  if (!embed && !pin) return;
   const frame = document.createElement('iframe');
   frame.title=t('投稿のプレビュー');
   frame.referrerPolicy='strict-origin-when-cross-origin';
   frame.allowFullscreen=true;
-  frame.src=embed;
+  if (pin) {
+    frame.setAttribute('sandbox','allow-scripts allow-popups');
+    frame.srcdoc = '<!doctype html><meta charset="utf-8"><a data-pin-do="embedPin" href="https://www.pinterest.com/pin/'+pin+'/"></a><script async src="https://assets.pinterest.com/js/pinit.js"><'+'/script>';
+  } else frame.src=embed;
   $('previewOriginal').href=url.href;
   $('previewFrame').replaceChildren(frame);
   $('postPreview').showModal();
@@ -758,35 +776,6 @@ function showPostPreview(url) {
 $('closePreview').onclick=()=>$('postPreview').close();
 $('postPreview').addEventListener('close',()=>$('previewFrame').replaceChildren());
 $('editorPreview').onclick=()=>showPostPreview(urlFrom(field('url').value));
-function socialCardMedia(item,url) {
-  const embed = postEmbed(url);
-  if (!item.imageUrl && !embed) return null;
-  const media = element('div','','social-card-media');
-  const youtube = embed.match(/^https:\/\/www\.youtube-nocookie\.com\/embed\/([\w-]{11})$/);
-  if (item.imageUrl || youtube) {
-    const img = new Image();
-    img.alt = '';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.referrerPolicy = 'no-referrer';
-    img.onerror = () => {
-      img.remove();
-      if (!embed) media.remove();
-      else appendSocialFrame(media,embed);
-    };
-    img.src = item.imageUrl || 'https://i.ytimg.com/vi/'+youtube[1]+'/hqdefault.jpg';
-    media.append(img);
-  } else appendSocialFrame(media,embed);
-  return media;
-}
-function appendSocialFrame(media,embed) {
-  const frame = document.createElement('iframe');
-  frame.title = t('投稿のプレビュー');
-  frame.loading = 'lazy';
-  frame.referrerPolicy = 'strict-origin-when-cross-origin';
-  frame.src = embed;
-  media.append(frame);
-}
 function card(item) {
   const url = item.url && urlFrom(item.url);
   const video = url && videoSource(url);
@@ -830,7 +819,7 @@ function card(item) {
   const edit = element('button',t('編集'));
   edit.onclick = () => openEditor(item);
   actions.append(edit);
-  if (postEmbed(url)) {
+  if (postEmbed(url) || pinterestId(url)) {
     const preview = element('button',t('投稿をプレビュー'));
     preview.onclick=()=>showPostPreview(url);
     actions.append(preview);
@@ -846,19 +835,20 @@ function card(item) {
     actions.append(link);
   }
   const title = element('h3',displayTitle(item));
-  if (video || postEmbed(url)) {
+  if (video || postEmbed(url) || pinterestId(url)) {
     const heading = element('div','','video-heading');
     const icon = element('span','▶','cover video-mark');
     icon.setAttribute('aria-hidden','true');
     const text = element('div','');
     text.append(element('small',t(video || linkSource(url))),title,meta);
     heading.append(icon,text);
-    const media = socialCardMedia(item,url);
-    if (media) inside.append(media);
+    inside.append(makeCover(item,'social-card-media'));
     inside.append(heading,tags,actions);
     article.append(inside);
   } else {
-    inside.append(meta,title,tags,actions);
+    inside.append(meta,title);
+    if (item.description) inside.append(element('p',item.description,'muted link-description'));
+    inside.append(tags,actions);
     article.append(makeCover(item),inside);
   }
   return article;
@@ -950,7 +940,7 @@ function openEditor(item) {
 field('url').oninput = () => {
   const url = urlFrom(field('url').value);
   $('source').textContent = url ? t(linkSource(url)) : '';
-  $('editorPreview').hidden = !postEmbed(url);
+  $('editorPreview').hidden = !(postEmbed(url) || pinterestId(url));
 };
 form.onsubmit = async event => {
   event.preventDefault();
@@ -964,7 +954,8 @@ form.onsubmit = async event => {
   if (duplicate) { $('error').textContent=t('このリンクは登録済みです。'); return; }
   const minutes = field('travelMinutes').valueAsNumber;
   const item = {
-    imageUrl:editing?.imageUrl || '',
+    imageUrl: editing?.url === url?.href ? editing?.imageUrl || '' : youtubeThumbnail(url),
+    description: editing?.url === url?.href ? editing?.description || '' : '',
     price:field('type').value==='ほしいもの' && Number.isSafeInteger(field('price').valueAsNumber) ? field('price').valueAsNumber : null,
     travelMinutes:field('type').value==='おでかけ' && Number.isInteger(minutes) && minutes>=0 ? minutes : null,
     id:editing?.id || crypto.randomUUID(),version:editing?.version,
@@ -977,13 +968,26 @@ form.onsubmit = async event => {
     item.visitStatus = visitStatus(editing) === 'visited' ? 'visited' : item.date ? 'planned' : visitStatus(editing);
     item.visitedOn = editing.visitedOn || '';
   }
-  const next = editing ? entries.map(entry => entry.id===item.id ? item : entry) : [...entries,item];
-  if (!await commit(next,editing ? t('変更を保存しました') : t('リンクを保存しました'))) {
-    $('error').textContent=t('保存できませんでした。ブラウザの保存設定を確認してください。');
-    return;
-  }
-  type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
-  $('editor').close(); render();
+  const submit = event.submitter || form.querySelector('button.primary');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  try {
+    if (url && (!editing || editing.url !== url.href)) {
+      const currentEdit = editing;
+      const metadata = await lookupMetadata(url);
+      if (!$('editor').open || editing !== currentEdit || field('url').value.trim() !== raw) return;
+      item.title = field('title').value.trim() || metadata.title || item.title;
+      item.imageUrl ||= metadata.imageUrl || '';
+      item.description = metadata.description || '';
+    }
+    const next = editing ? entries.map(entry => entry.id===item.id ? item : entry) : [...entries,item];
+    if (!await commit(next,editing ? t('変更を保存しました') : t('リンクを保存しました'))) {
+      $('error').textContent=t('保存できませんでした。ブラウザの保存設定を確認してください。');
+      return;
+    }
+    type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
+    $('editor').close(); render();
+  } finally { submit.disabled = false; }
 };
 $('recordPast').onclick = () => {
   $('pastForm').reset();
@@ -1231,6 +1235,8 @@ function openIncomingLink() {
   }
   openEditor();
   field('url').value=url.href;
+  const sharedTitle = page.searchParams.get('title')?.trim();
+  if (sharedTitle && !urlFrom(sharedTitle)) field('title').value=sharedTitle.slice(0,120);
   field('url').dispatchEvent(new Event('input'));
   for (const key of ['url','text','title']) page.searchParams.delete(key);
   if (fragment) page.hash='';
