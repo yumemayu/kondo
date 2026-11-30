@@ -138,7 +138,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #visitedList::before { content:"♡"; margin-inline-end:7px; }
 #recordPast::before { content:"✎"; margin-inline-end:7px; }
 #listFilters { margin:12px 0; }
-#listFilters summary { cursor:pointer; padding:7px 0; width:fit-content; font-weight:700; }
+#listFilters summary { cursor:pointer; padding:9px 13px; width:fit-content; border:1px solid var(--line); border-radius:12px; background:#fff; font-weight:700; }
 #categories { margin-top:8px; }
 #tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 20px; }
 #tabs button { display:grid; justify-items:center; align-content:center; gap:4px; min-height:70px; padding:8px 4px; border-radius:16px; font-size:clamp(.86rem,3.5vw,1.1rem); font-weight:750; background:#f0ebff; color:#523e73; border:2px solid transparent; }
@@ -193,10 +193,10 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 </section>
 <nav class="row" id="tabs" aria-label="リスト"></nav>
 <h2 id="heading"></h2>
-<div class="row filters" id="categories" aria-label="カテゴリ"></div>
 <p id="budgetTotal" role="status" hidden></p>
 <details id="listFilters">
 <summary id="listFiltersTitle">絞り込み・並び替え</summary>
+<div class="row filters" id="categories" aria-label="カテゴリ"></div>
 <div class="row filters" id="visitFilters" aria-label="おでかけの状態"></div>
 <div class="row" id="labels" aria-label="ラベル"></div>
 <div class="row tools"><label>並び順 <select id="sort"><option value="recent">新しく追加した順</option><option value="votes">投票が多い順</option></select></label><label>投票する人 <select id="person"><option value="わたし">わたし</option><option value="家族1">家族1</option><option value="家族2">家族2</option><option value="家族3">家族3</option></select></label></div>
@@ -651,9 +651,12 @@ function yen(amount) {
 function render() {
   renderHome();
   $('heading').textContent = category === 'すべて' ? t(type) : t(type)+' › '+t(category);
-  $('listFiltersTitle').textContent = t('絞り込み・並び替え')+(selectedLabels.size ? ' · '+selectedLabels.size : '');
+  const filterCount = selectedLabels.size + Number(category !== 'すべて') + Number(visitFilter !== 'all') + Number($('sort').value !== 'recent');
+  $('listFiltersTitle').textContent = t('絞り込み・並び替え')+(filterCount ? ' · '+filterCount : '');
   $('tabs').replaceChildren(...Object.keys(groups).map(name => chip(t(name),type===name,() => {
-    type=name; category='すべて'; visitFilter='all'; selectedLabels.clear(); render();
+    type=name; category='すべて'; visitFilter='all'; selectedLabels.clear();
+    $('listFilters').open=false;
+    render();
   })));
   $('categories').replaceChildren(...['すべて',...groups[type]].map(name => chip(t(name),category===name,() => {
     category=name; selectedLabels.clear(); render();
