@@ -148,7 +148,9 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #tabs button::before { content:"✈︎" / ""; font-size:1.25em; line-height:1; }
 #tabs button:nth-child(2)::before { content:"♡" / ""; }
 #tabs button:nth-child(3)::before { content:"✦" / ""; }
-.card-delete { color:#982f50; }
+.card-delete { color:#982f50; margin-inline-start:auto; }
+.actions .card-icon { display:inline-grid; place-items:center; width:44px; min-height:44px; padding:0; border-radius:12px; }
+.card-icon svg { width:20px; height:20px; }
 
 #budgetTotal { font-weight:700; }
 .visit-month { grid-column:1 / -1; min-width:0; }
@@ -214,7 +216,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label id="travelField">家から何分？（任意） <input name="travelMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="30"></label>
 </details>
 <p id="error" role="alert"></p>
-<div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary">保存する</button></div>
+<div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary">保存する</button><button type="button" id="deleteCard" class="card-delete" hidden>カードを削除</button></div>
 </form></dialog>
 <dialog id="preferences"><form id="prefsForm" method="dialog"><h3>設定</h3>
 <label>表示言語 <select id="language" aria-label="表示言語 / Language"><option value="ja">日本語</option><option value="en">English</option></select></label>
@@ -805,6 +807,26 @@ function showPostPreview(url) {
 $('closePreview').onclick=()=>$('postPreview').close();
 $('postPreview').addEventListener('close',()=>$('previewFrame').replaceChildren());
 $('editorPreview').onclick=()=>showPostPreview(urlFrom(field('url').value));
+function cardIcon(label, path) {
+  const button = element('button','','card-icon');
+  button.type = 'button';
+  button.setAttribute('aria-label',t(label));
+  button.title = t(label);
+  const namespace = 'http://www.w3.org/2000/svg';
+  const icon = document.createElementNS(namespace,'svg');
+  icon.setAttribute('viewBox','0 0 24 24');
+  icon.setAttribute('aria-hidden','true');
+  icon.setAttribute('fill','none');
+  icon.setAttribute('stroke','currentColor');
+  icon.setAttribute('stroke-width','1.75');
+  icon.setAttribute('stroke-linecap','round');
+  icon.setAttribute('stroke-linejoin','round');
+  const shape = document.createElementNS(namespace,'path');
+  shape.setAttribute('d',path);
+  icon.append(shape);
+  button.append(icon);
+  return button;
+}
 function card(item) {
   const url = item.url && urlFrom(item.url);
   const video = url && videoSource(url);
@@ -845,21 +867,16 @@ function card(item) {
     visit.onclick = () => openVisit(item,'visited');
     actions.append(visit);
   }
-  const edit = element('button',t('編集'));
+  const edit = cardIcon('編集','M4 20l4-.8L20 7l-3-3L5 16z M15 6l3 3');
   edit.onclick = () => openEditor(item);
   actions.append(edit);
-  if (!family || (family.owner && family.supportsCardDeletion)) {
-    const remove = element('button',t('カードを削除'),'card-delete');
-    remove.onclick = () => deleteCard(item,remove);
-    actions.append(remove);
-  }
   if (postEmbed(url) || pinterestId(url)) {
     const preview = element('button',t('投稿をプレビュー'));
     preview.onclick=()=>showPostPreview(url);
     actions.append(preview);
   }
   if (url) {
-    const share = element('button',t('LINEで送る'));
+    const share = cardIcon('LINEで送る','M12 15V3 M8 7l4-4 4 4 M7 11H5v10h14V11h-2');
     share.onclick = () => showShare(item);
     actions.append(share);
   }
@@ -955,6 +972,7 @@ function openEditor(item) {
   editing=item || null;
   form.reset();
   $('editorDetails').open=Boolean(item);
+  $('deleteCard').hidden = !item || Boolean(family && (!family.owner || !family.supportsCardDeletion));
   $('error').textContent='';
   $('source').textContent='';
   $('editTitle').textContent=item ? t('リンクを編集') : t('リンクを追加');
@@ -971,7 +989,9 @@ function openEditor(item) {
   field('url').dispatchEvent(new Event('input'));
   $('editor').showModal();
 }
-async function deleteCard(item, button) {
+$('deleteCard').onclick = async () => {
+  const item = editing;
+  const button = $('deleteCard');
   if (!item || !window.confirm(t('このカードを削除しますか？')+'\n'+displayTitle(item))) return;
   button.disabled = true;
   try {
@@ -979,9 +999,11 @@ async function deleteCard(item, button) {
     const deleted = family
       ? await familyMutation('/api/deleteCard',{id:item.id,version:item.version},message)
       : await commit(entries.filter(entry => entry.id !== item.id),message);
-    if (!deleted && !family) $('status').textContent = t('カードを削除できませんでした。');
+    if (editing !== item || !$('editor').open) return;
+    if (deleted) $('editor').close();
+    else $('error').textContent = t('カードを削除できませんでした。');
   } finally { button.disabled = false; }
-}
+};
 field('url').oninput = () => {
   const url = urlFrom(field('url').value);
   $('source').textContent = url ? t(linkSource(url)) : '';
