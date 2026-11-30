@@ -132,11 +132,19 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
   .home-heading h2 { font-size:1.55rem; }
   .home-links strong { font-size:.86rem; }
 }
-#visitedList { margin:0 0 10px; }
+.home-history { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:16px; }
+.home-history button { min-height:44px; padding:9px 14px; border-radius:999px; background:#f8edff; color:#53376e; border:1px solid #e8d7f4; box-shadow:0 3px 0 #e8d7f4; font-weight:700; }
+.home-history button + button { background:#fff0f3; color:#793f58; border-color:#f3d9e1; box-shadow:0 3px 0 #f3d9e1; }
+#visitedList::before { content:"♡"; margin-inline-end:7px; }
+#recordPast::before { content:"✎"; margin-inline-end:7px; }
+#listFilters { margin:12px 0; }
+#listFilters summary { cursor:pointer; padding:7px 0; width:fit-content; font-weight:700; }
+#categories { margin-top:8px; }
+#deleteCard { color:#982f50; margin-inline-start:auto; }
 #budgetTotal { font-weight:700; }
 .visit-month { grid-column:1 / -1; min-width:0; }
 .visit-month h3 { margin:0 0 12px; }
-#recordPast { margin:0 0 10px; }
+
 #editorDetails { margin: 14px 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
 #editorDetails summary { cursor: pointer; font-weight: 600; color: var(--accent-text); }
 #editForm .row .primary { flex: 1; }
@@ -163,16 +171,22 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <div class="home-heading"><h2 id="homeTitle">こんど、どうする？</h2><button id="shuffleHome">入れ替え</button></div>
 <p class="muted" id="englishIntro" lang="en" hidden>Save places to go, things to buy, and ideas to try. Pick what’s next together.</p>
 <p class="muted" id="homeHint"></p>
-<button id="visitedList">行ったリスト</button> <button id="recordPast">過去のおでかけを記録</button>
 <div class="home-links" id="homeLinks"></div>
+<div class="home-history">
+  <button id="visitedList">行ったリスト</button>
+  <button id="recordPast">過去のおでかけを記録</button>
+</div>
 </section>
 <nav class="row" id="tabs" aria-label="リスト"></nav>
 <h2 id="heading"></h2>
 <div class="row filters" id="categories" aria-label="カテゴリ"></div>
 <p id="budgetTotal" role="status" hidden></p>
+<details id="listFilters">
+<summary id="listFiltersTitle">絞り込み・並び替え</summary>
 <div class="row filters" id="visitFilters" aria-label="おでかけの状態"></div>
 <div class="row" id="labels" aria-label="ラベル"></div>
 <div class="row tools"><label>並び順 <select id="sort"><option value="recent">新しく追加した順</option><option value="votes">投票が多い順</option></select></label><label>投票する人 <select id="person"><option value="わたし">わたし</option><option value="家族1">家族1</option><option value="家族2">家族2</option><option value="家族3">家族3</option></select></label></div>
+</details>
 <div class="status muted" role="status" id="status"></div>
 <section class="grid" id="cards" aria-label="保存したリンク"></section>
 </main>
@@ -181,17 +195,17 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <p id="source" class="muted"></p>
 <button id="editorPreview" type="button" hidden>投稿をプレビュー</button>
 <label>リスト <select name="type"></select></label>
+<label>カテゴリ <select name="category"></select></label>
 <label>タイトル（任意） <input name="title" maxlength="120"></label>
 <details id="editorDetails">
 <summary>詳細を追加</summary>
-<label>カテゴリ <select name="category"></select></label>
 <label>ラベル（任意・読点またはカンマ区切り） <input name="labels" placeholder="プール付き、温泉"></label>
 <label>予定日（任意） <input name="date" type="date"></label>
 <label id="priceField" hidden>金額（円・任意） <input name="price" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
 <label id="travelField">家から何分？（任意） <input name="travelMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="30"></label>
 </details>
 <p id="error" role="alert"></p>
-<div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary">保存する</button></div>
+<div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary">保存する</button><button type="button" id="deleteCard" hidden>カードを削除</button></div>
 </form></dialog>
 <dialog id="preferences"><form id="prefsForm" method="dialog"><h3>設定</h3>
 <label>表示言語 <select id="language" aria-label="表示言語 / Language"><option value="ja">日本語</option><option value="en">English</option></select></label>
@@ -245,6 +259,11 @@ const groups = {
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  '絞り込み・並び替え':'Filter and sort',
+  'カードを削除':'Delete card',
+  'このカードを削除しますか？':'Delete this card?',
+  'カードを削除しました':'Card deleted',
+  'カードを削除できませんでした。':'Could not delete the card.',
   'みんなの行きたい第1位': 'Top family pick',
   "こんどをインストール":"Install Next Together",
   "インストール":"Install",
@@ -610,7 +629,8 @@ function yen(amount) {
 }
 function render() {
   renderHome();
-  $('heading').textContent = t(type);
+  $('heading').textContent = category === 'すべて' ? t(type) : t(type)+' › '+t(category);
+  $('listFiltersTitle').textContent = t('絞り込み・並び替え')+(selectedLabels.size ? ' · '+selectedLabels.size : '');
   $('tabs').replaceChildren(...Object.keys(groups).map(name => chip(t(name),type===name,() => {
     type=name; category='すべて'; visitFilter='all'; selectedLabels.clear(); render();
   })));
@@ -921,6 +941,7 @@ function openEditor(item) {
   editing=item || null;
   form.reset();
   $('editorDetails').open=Boolean(item);
+  $('deleteCard').hidden = !item || Boolean(family && (!family.owner || !family.supportsCardDeletion));
   $('error').textContent='';
   $('source').textContent='';
   $('editTitle').textContent=item ? t('リンクを編集') : t('リンクを追加');
@@ -937,6 +958,21 @@ function openEditor(item) {
   field('url').dispatchEvent(new Event('input'));
   $('editor').showModal();
 }
+$('deleteCard').onclick = async () => {
+  const item = editing;
+  if (!item || !window.confirm(t('このカードを削除しますか？')+'\n'+displayTitle(item))) return;
+  const button = $('deleteCard');
+  button.disabled = true;
+  try {
+    const message = 'カードを削除しました';
+    const deleted = family
+      ? await familyMutation('/api/deleteCard',{id:item.id,version:item.version},message)
+      : await commit(entries.filter(entry => entry.id !== item.id),message);
+    if (editing !== item || !$('editor').open) return;
+    if (deleted) $('editor').close();
+    else $('error').textContent = t('カードを削除できませんでした。');
+  } finally { button.disabled = false; }
+};
 field('url').oninput = () => {
   const url = urlFrom(field('url').value);
   $('source').textContent = url ? t(linkSource(url)) : '';
