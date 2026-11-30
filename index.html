@@ -164,7 +164,6 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label>予定日（任意） <input name="date" type="date"></label>
 <label id="priceField" hidden>金額（円・任意） <input name="price" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
 <label id="travelField">家から何分？（任意） <input name="travelMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="30"></label>
-<label>写真のURL（任意） <input name="imageUrl" type="url" inputmode="url" placeholder="https://…"></label>
 </details>
 <p id="error" role="alert"></p>
 <div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary">保存する</button></div>
@@ -621,12 +620,35 @@ function displayTitle(item) {
 function displayLabel(item,label) {
   return !item.url && item.id.startsWith('demo-') ? t(label) : label;
 }
+const previewImages = new Map();
+function lookupPreviewImage(value) {
+  const url = value && urlFrom(value);
+  if (!familyEnabled || !url || url.protocol!=='https:' || url.port ||
+      !['www.jalan.net','travel.rakuten.co.jp','www.ikyu.com','www.jtb.co.jp'].includes(url.hostname)) return null;
+  url.hash='';
+  const key=url.href;
+  if (!previewImages.has(key)) {
+    const lookup=fetch(GAS_ENDPOINT,{
+      method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      body:JSON.stringify({action:'preview',url:key}),
+      credentials:'omit',signal:AbortSignal.timeout(10000)
+    }).then(response=>response.ok ? response.json() : null)
+      .then(result=>{
+        const image=typeof result?.imageUrl==='string' && urlFrom(result.imageUrl);
+        return image?.protocol==='https:' ? image.href : '';
+      }).catch(()=> '');
+    previewImages.set(key,lookup);
+  }
+  return previewImages.get(key);
+}
 function makeCover(item, className = '') {
   const cover = element('div',({旅行:'✈',公園:'♧',買い物:'◇'})[item.category] || '↗','cover '+className);
   cover.setAttribute('aria-hidden','true');
   const photo = item.imageUrl || (!item.url && demoPhotos.get(item.id));
-  if (photo) {
+  const show = photo => {
+    if (!photo) return;
     const image = new Image(700,470);
+    image.loading = 'lazy';
     image.alt = '';
     image.decoding = 'async';
     image.referrerPolicy = 'no-referrer';
@@ -634,7 +656,9 @@ function makeCover(item, className = '') {
     cover.append(image);
     cover.classList.add('cover-photo');
     image.src = photo;
-  }
+  };
+  if (photo) show(photo);
+  else lookupPreviewImage(item.url)?.then(show);
   return cover;
 }
 function postEmbed(url) {
@@ -855,7 +879,6 @@ function openEditor(item) {
   field('date').value=item?.date || '';
   field('travelMinutes').value=item?.travelMinutes ?? '';
   field('price').value=item?.price ?? '';
-  field('imageUrl').value=item?.imageUrl || '';
   syncTravelField();
   field('url').dispatchEvent(new Event('input'));
   $('editor').showModal();
@@ -875,16 +898,9 @@ form.onsubmit = async event => {
   }
   const duplicate = url && entries.find(entry => entry.id!==editing?.id && entry.url && canonical(new URL(entry.url))===canonical(url));
   if (duplicate) { $('error').textContent=t('このリンクは登録済みです。'); return; }
-  const photoInput = field('imageUrl').value.trim();
-  const photo = urlFrom(photoInput);
-  if (photoInput && (!photo || photo.protocol !== 'https:')) {
-    $('editorDetails').open=true;
-    $('error').textContent=t('写真にはHTTPSのURLを入力してください。');
-    return;
-  }
   const minutes = field('travelMinutes').valueAsNumber;
   const item = {
-    imageUrl:photo?.href || '',
+    imageUrl:editing?.imageUrl || '',
     price:field('type').value==='ほしいもの' && Number.isSafeInteger(field('price').valueAsNumber) ? field('price').valueAsNumber : null,
     travelMinutes:field('type').value==='おでかけ' && Number.isInteger(minutes) && minutes>=0 ? minutes : null,
     id:editing?.id || crypto.randomUUID(),version:editing?.version,
