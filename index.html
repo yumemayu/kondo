@@ -893,7 +893,20 @@ function card(item) {
     const text = element('div','');
     text.append(element('small',t(video || linkSource(url))),title,meta);
     heading.append(icon,text);
-    inside.append(makeCover(item,'social-card-media'));
+    const embed = postEmbed(url);
+    if (!item.imageUrl && embed.startsWith('https://www.instagram.com/reel/')) {
+      const media = element('div','','social-card-media');
+      const frame = document.createElement('iframe');
+      frame.title = t('投稿のプレビュー');
+      frame.loading = 'lazy';
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.allowFullscreen = true;
+      frame.src = embed;
+      media.append(frame);
+      inside.append(media);
+    } else {
+      inside.append(makeCover(item,'social-card-media'));
+    }
     inside.append(heading,tags,actions);
     article.append(inside);
   } else {
