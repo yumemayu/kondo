@@ -137,6 +137,11 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .home-history button + button { background:#fff0f3; color:#793f58; border-color:#f3d9e1; box-shadow:0 3px 0 #f3d9e1; }
 #visitedList::before { content:"♡"; margin-inline-end:7px; }
 #recordPast::before { content:"✎"; margin-inline-end:7px; }
+#ideaPick { margin:0 0 16px; padding:14px; border:1px solid var(--line); border-radius:18px; background:#fff; }
+.idea-pick-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.idea-pick-actions h3 { margin:0; }
+#ideaPick .idea-open { display:block; width:100%; max-width:360px; padding:0; overflow:hidden; text-align:left; }
+.idea-open strong { display:block; padding:8px 12px; }
 #listFilters { margin:12px 0; }
 #listFilters summary { cursor:pointer; padding:9px 13px; width:fit-content; border:1px solid var(--line); border-radius:12px; background:#fff; font-weight:700; }
 #categories { margin-top:8px; }
@@ -202,6 +207,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <div class="row tools"><label>並び順 <select id="sort"><option value="recent">新しく追加した順</option><option value="votes">投票が多い順</option></select></label><label>投票する人 <select id="person"><option value="わたし">わたし</option><option value="家族1">家族1</option><option value="家族2">家族2</option><option value="家族3">家族3</option></select></label></div>
 </details>
 <div class="status muted" role="status" id="status"></div>
+<section id="ideaPick" aria-label="こんど試してみる？" hidden></section>
 <section class="grid" id="cards" aria-label="保存したリンク"></section>
 </main>
 <dialog id="editor"><form id="editForm"><h3 id="editTitle">リンクを追加</h3>
@@ -280,6 +286,8 @@ setOutingCategories(true);
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  'こんど試してみる？':'Try this next?',
+  'もう1つ見る':'Show another idea',
   'プレイグラウンド':'Playgrounds',
   '室内施設':'Indoor venues',
   '絞り込み・並び替え':'Filter and sort',
@@ -657,7 +665,39 @@ $('visitedList').onclick = () => {
 function yen(amount) {
   return new Intl.NumberFormat(language==='en'?'en-JP':'ja-JP',{style:'currency',currency:'JPY'}).format(amount);
 }
-function render() {
+let ideaPickId;
+function renderIdeaPick(ideas, shuffle = false) {
+  const section = $('ideaPick');
+  section.hidden = ideas.length === 0;
+  section.replaceChildren();
+  if (!ideas.length) return;
+  const current = ideas.find(item => item.id === ideaPickId);
+  const alternatives = ideas.filter(item => item.id !== ideaPickId);
+  const pool = alternatives.length ? alternatives : ideas;
+  const idea = !shuffle && current ? current : pool[Math.floor(Math.random()*pool.length)];
+  ideaPickId = idea.id;
+  const header = element('div','','idea-pick-actions');
+  header.append(element('h3',t('こんど試してみる？')));
+  if (ideas.length > 1) {
+    const another = element('button',t('もう1つ見る'));
+    another.onclick = () => {
+      renderIdeaPick(ideas,true);
+      section.querySelector('.idea-pick-actions button')?.focus();
+    };
+    header.append(another);
+  }
+  const open = element('button','','idea-open');
+  open.append(makeCover(idea),element('strong',displayTitle(idea)));
+  open.onclick = () => {
+    const card = $('entry-'+idea.id);
+    if (!card) return;
+    card.dataset.highlight = '';
+    card.focus({preventScroll:true});
+    card.scrollIntoView({block:'start'});
+  };
+  section.append(header,open);
+}
+function render(shuffleIdea = false) {
   renderHome();
   $('heading').textContent = category === 'すべて' ? t(type) : t(type)+' › '+t(category);
   const filterCount = selectedLabels.size + Number(category !== 'すべて') + Number(visitFilter !== 'all') + Number($('sort').value !== 'recent');
@@ -665,7 +705,7 @@ function render() {
   $('tabs').replaceChildren(...Object.keys(groups).map(name => chip(t(name),type===name,() => {
     type=name; category='すべて'; visitFilter='all'; selectedLabels.clear();
     $('listFilters').open=false;
-    render();
+    render(name==='アイディア');
   })));
   $('categories').replaceChildren(...['すべて',...groups[type]].map(name => chip(t(name),category===name,() => {
     category=name; selectedLabels.clear(); render();
@@ -682,6 +722,7 @@ function render() {
     render();
   })));
   const matches = available.filter(item => [...selectedLabels].every(label => item.labels.includes(label)));
+  renderIdeaPick(type==='アイディア' ? matches : [],shuffleIdea === true);
   const budget = $('budgetTotal');
   budget.hidden = type !== 'ほしいもの';
   if (!budget.hidden) {
