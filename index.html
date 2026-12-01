@@ -857,7 +857,7 @@ async function lookupMetadata(url) {
     });
   } else if (familyEnabled && (productPreviewHosts.has(url.hostname) || ['www.jalan.net','travel.rakuten.co.jp','www.ikyu.com','www.jtb.co.jp'].includes(url.hostname))) {
     endpoint = GAS_ENDPOINT;
-    options = {...options,signal:AbortSignal.timeout(productPreviewHosts.has(url.hostname) ? 6500 : 2500),method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+    options = {...options,signal:AbortSignal.timeout(productPreviewHosts.has(url.hostname) ? 25000 : 2500),method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
       body:JSON.stringify({action:'preview',url:url.origin+url.pathname+url.search})};
   } else return {};
   try {
@@ -881,6 +881,17 @@ const coverStyles = new Map([
   ['レシピ',['♨︎','#fbe7d9','#895a42']], ['工作',['✂︎','#eae2f9','#72568c']],
   ['おうち遊び',['⌂','#e0edf8','#436683']]
 ]);
+async function fillProductPreview(savedCard, url) {
+  const metadata = await lookupMetadata(url);
+  const current = entries.find(entry => entry.id === savedCard.id);
+  if (!current || current.url !== savedCard.url || current.version !== savedCard.version ||
+      current.title !== savedCard.title || current.imageUrl) return;
+  const title = current.title === url.hostname ? metadata.title || current.title : current.title;
+  if (!metadata.imageUrl && title === current.title) return;
+  const updated = {...current,title,imageUrl:metadata.imageUrl || '',
+    description:current.description || metadata.description || ''};
+  await commit(entries.map(entry => entry === current ? updated : entry),'リンクを保存しました');
+}
 function makeCover(item, className = '') {
   const cover = element('div','','cover '+className);
   const [icon,paper,ink] = coverStyles.get(item.category) || ['✧','#ece8f6','#685782'];
@@ -1270,7 +1281,10 @@ form.onsubmit = async event => {
   if (submit.disabled) return;
   submit.disabled = true;
   try {
-    if (url && (!editing || editing.url !== url.href)) {
+    const needsMetadata = url && (!editing || editing.url !== url.href);
+    const productMetadata = needsMetadata && familyEnabled && url.protocol === 'https:' &&
+      !url.port && productPreviewHosts.has(url.hostname);
+    if (needsMetadata && !productMetadata) {
       const currentEdit = editing;
       const metadata = await lookupMetadata(url);
       if (!$('editor').open || editing !== currentEdit || field('url').value.trim() !== raw) return;
@@ -1292,6 +1306,10 @@ form.onsubmit = async event => {
       card.scrollIntoView({block:'start'});
     }
     if (!editing && (postEmbed(url) || pinterestId(url))) showPostPreview(url,true);
+    if (productMetadata) {
+      const savedCard = entries.find(entry => entry.id === item.id);
+      if (savedCard) void fillProductPreview(savedCard,url);
+    }
   } finally { submit.disabled = false; }
 };
 $('recordPast').onclick = () => {
