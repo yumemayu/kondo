@@ -56,6 +56,7 @@ h2 { font-size: clamp(2.1rem, 5vw, 2.75rem); }
   box-shadow: inset 0 -30px 34px -28px #17213845;
   pointer-events: none;
 }
+.cover.product-cover img { object-fit:contain; background:#fff; }
 .cover img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .45s ease; }
 .inside { padding: 17px 18px 19px; }
 .inside h3 { font-size: 1.2rem; line-height: 1.35; }
@@ -294,6 +295,10 @@ setOutingCategories(true);
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  '商品画像を取得':'Fetch product image',
+  '商品画像を取得できませんでした。':'Product image could not be retrieved.',
+  '商品画像を保存しました':'Product image saved',
+  '商品画像を保存できませんでした。':'Product image could not be saved.',
   'オーナーとして参加中':'Joined as owner',
   '家族メンバーとして参加中':'Joined as a family member',
   '家族への招待は、オーナーの「家族スペース」から送れます。':'To invite family, open Family Space as the owner.',
@@ -825,6 +830,12 @@ function pinterestId(url) {
   if (!url || !/^(?:(?:www|[a-z]{2})\.)?pinterest\.com$/.test(url.hostname)) return '';
   return url.pathname.match(/^\/pin\/(?:[^/]+--)?(\d+)\/?$/)?.[1] || '';
 }
+const productPreviewHosts = new Set([
+  'www.amazon.co.jp','amazon.co.jp','www.amazon.com','amazon.com',
+  'item.rakuten.co.jp','product.rakuten.co.jp',
+  'jp.shein.com','www.shein.com','m.shein.com','shein.com',
+  'ja.aliexpress.com','www.aliexpress.com','m.aliexpress.com','aliexpress.com'
+]);
 async function lookupMetadata(url) {
   if (!url || url.protocol !== 'https:' || url.port) return {};
   const id = youtubeId(url);
@@ -834,9 +845,9 @@ async function lookupMetadata(url) {
     endpoint = 'https://www.youtube.com/oembed?'+new URLSearchParams({
       url:'https://www.youtube.com/watch?v='+id,format:'json'
     });
-  } else if (familyEnabled && ['www.jalan.net','travel.rakuten.co.jp','www.ikyu.com','www.jtb.co.jp'].includes(url.hostname)) {
+  } else if (familyEnabled && (productPreviewHosts.has(url.hostname) || ['www.jalan.net','travel.rakuten.co.jp','www.ikyu.com','www.jtb.co.jp'].includes(url.hostname))) {
     endpoint = GAS_ENDPOINT;
-    options = {...options,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+    options = {...options,signal:AbortSignal.timeout(productPreviewHosts.has(url.hostname) ? 6500 : 2500),method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
       body:JSON.stringify({action:'preview',url:url.origin+url.pathname+url.search})};
   } else return {};
   try {
@@ -883,6 +894,7 @@ function makeCover(item, className = '') {
     image.onload = () => cover.classList.add('cover-photo');
     image.src = photo;
   };
+  if (item.type === 'ほしいもの' && productPreviewHosts.has(page?.hostname)) cover.classList.add('product-cover');
   if (photo) show(photo);
   return cover;
 }
@@ -983,6 +995,31 @@ function card(item) {
     const visit = element('button',state === 'visited' ? t('訪問記録を編集') : t('行った'));
     visit.onclick = () => openVisit(item,'visited');
     actions.append(visit);
+  }
+  if (item.type === 'ほしいもの' && !item.imageUrl && familyEnabled && productPreviewHosts.has(url?.hostname)) {
+    const refresh = element('button',t('商品画像を取得'));
+    const feedback = element('span','','muted');
+    feedback.setAttribute('role','status');
+    refresh.onclick = async () => {
+      refresh.disabled = true;
+      feedback.textContent = '';
+      try {
+        const metadata = await lookupMetadata(url);
+        if (!metadata.imageUrl) {
+          feedback.textContent = t('商品画像を取得できませんでした。');
+          return;
+        }
+        const current = entries.find(entry => entry.id === item.id);
+        if (!current || current.url !== item.url || current.imageUrl) return;
+        const updated = {...current,imageUrl:metadata.imageUrl,
+          title:current.title === url.hostname ? metadata.title || current.title : current.title,
+          description:current.description || metadata.description || ''};
+        if (!await commit(entries.map(entry => entry === current ? updated : entry),'商品画像を保存しました')) {
+          feedback.textContent = t('商品画像を保存できませんでした。');
+        }
+      } finally { refresh.disabled = false; }
+    };
+    actions.append(refresh,feedback);
   }
   const edit = cardIcon('編集','M4 20l4-.8L20 7l-3-3L5 16z M15 6l3 3');
   edit.onclick = () => openEditor(item);
