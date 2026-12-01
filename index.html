@@ -104,6 +104,27 @@ dialog[open] { animation: dialog-enter .2s ease-out; }
 .ribbons {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='68' viewBox='0 0 76 68'%3E%3Cg fill='%23f3d9ed' fill-opacity='.65' stroke='%23ca8cb8' stroke-opacity='.52' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M36 32c-19-16-21 5-2 4l-5 9 7-3 2-6 4 7 6 1-6-9c19 2 13-17-3-3Z'/%3E%3Crect x='35' y='31' width='6' height='6' rx='2'/%3E%3C/g%3E%3Ccircle cx='8' cy='11' r='1.2' fill='%23db99be' opacity='.44'/%3E%3Ccircle cx='65' cy='54' r='1.2' fill='%23db99be' opacity='.44'/%3E%3C/svg%3E");
 }
+.save-toast {
+  position:fixed; inset:auto 12px max(84px, calc(env(safe-area-inset-bottom) + 72px)); z-index:20;
+  width:max-content; max-width:calc(100% - 24px); margin-inline:auto; pointer-events:none;
+}
+.save-feedback {
+  display:flex; align-items:center; gap:9px; padding:10px 15px; border:1px solid #c9e5d7;
+  border-radius:16px; background:#effbf4; color:#235c45; font-weight:700; box-shadow:0 5px 16px #245e4224;
+  animation:save-arrive .24s ease-out both;
+}
+.save-feedback::before {
+  content:"✓" / ""; flex:none; display:grid; place-items:center; width:24px; height:24px;
+  border-radius:50%; background:#2b684e; color:white;
+  animation:save-check .28s .04s ease-out both;
+}
+.card.just-saved { animation:save-card .7s ease-out; }
+@keyframes save-arrive { from { opacity:0; transform:translateY(8px); } }
+@keyframes save-check { from { transform:scale(.55); } 70% { transform:scale(1.12); } }
+@keyframes save-card { from { box-shadow:0 0 0 7px #9fddbc90; } }
+@media (prefers-reduced-motion:reduce) {
+  .save-feedback,.save-feedback::before,.card.just-saved { animation:none; }
+}
 .card[data-highlight] { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 [hidden] { display: none !important; }
 .bar h1 { display:flex; align-items:center; gap:8px; }
@@ -147,6 +168,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #activeFilterText { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; flex:1; }
 #activeFilters button { flex:none; }
 #homeQuick { margin-top:12px; justify-content:center; }
+#previewSaved[hidden] { display:none; }
 #previewOriginal { display:inline-flex; min-height:44px; align-items:center; padding:6px 12px; border-radius:12px; background:var(--accent); color:var(--accent-text); font-weight:700; }
 .editor-categories { border:0; margin:0; padding:0; min-width:0; }
 .editor-categories legend { padding:0; margin-bottom:6px; }
@@ -197,6 +219,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
   <p id="installHelp" role="status" hidden></p>
 </section>
 <button class="primary add-link" id="add">＋ リンク追加</button>
+<div class="save-toast" id="saveToast" role="status" aria-atomic="true"></div>
 <main id="main">
 <section class="home-panel" aria-labelledby="homeTitle">
 <div class="home-heading"><h2 id="homeTitle">こんど、どうする？</h2><button id="shuffleHome">入れ替え</button></div>
@@ -284,7 +307,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 </form></dialog>
 <dialog id="postPreview" aria-labelledby="postPreviewTitle">
 <h3 id="postPreviewTitle">投稿のプレビュー</h3>
-<p id="previewSaved" role="status" hidden>リンクを保存しました。</p>
+<p id="previewSaved" class="save-feedback" role="status" hidden>リンクを保存しました。</p>
 <div id="previewFrame"></div>
 <p class="muted">表示されない場合は元の投稿を開いてください。</p>
 <div class="row"><a id="previewOriginal" target="_blank" rel="noopener noreferrer">元の投稿を開く</a><button id="closePreview">閉じる</button></div>
@@ -305,6 +328,8 @@ setOutingCategories(true);
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  '保存中…':'Saving…',
+  '登録しました':'Added to your list',
   '商品画像を取得':'Fetch product image',
   '商品画像を取得できませんでした。':'Product image could not be retrieved.',
   '商品画像を保存しました':'Product image saved',
@@ -1280,6 +1305,9 @@ form.onsubmit = async event => {
   const submit = event.submitter || form.querySelector('button.primary');
   if (submit.disabled) return;
   submit.disabled = true;
+  const submitLabel = submit.textContent;
+  const isNew = !editing;
+  submit.textContent = t('保存中…');
   try {
     const needsMetadata = url && (!editing || editing.url !== url.href);
     const productMetadata = needsMetadata && familyEnabled && url.protocol === 'https:' &&
@@ -1304,14 +1332,32 @@ form.onsubmit = async event => {
       card.dataset.highlight = '';
       card.focus({preventScroll:true});
       card.scrollIntoView({block:'start'});
+      if (isNew) {
+        card.classList.add('just-saved');
+        setTimeout(() => {
+          card.classList.remove('just-saved');
+          delete card.dataset.highlight;
+        },2600);
+      }
     }
-    if (!editing && (postEmbed(url) || pinterestId(url))) showPostPreview(url,true);
+    if (isNew && (postEmbed(url) || pinterestId(url))) showPostPreview(url,true);
+    else if (isNew) showSaveToast();
     if (productMetadata) {
       const savedCard = entries.find(entry => entry.id === item.id);
       if (savedCard) void fillProductPreview(savedCard,url);
     }
-  } finally { submit.disabled = false; }
+  } finally {
+    submit.disabled = false;
+    submit.textContent = submitLabel;
+  }
 };
+let saveToastTimer;
+function showSaveToast() {
+  const toast = $('saveToast');
+  clearTimeout(saveToastTimer);
+  toast.replaceChildren(element('div',t('登録しました'),'save-feedback'));
+  saveToastTimer = setTimeout(() => toast.replaceChildren(),2600);
+}
 $('recordPast').onclick = () => {
   $('pastForm').reset();
   $('pastError').textContent='';
