@@ -201,7 +201,7 @@ function previewMeta_(url) {
   if (typeof url !== 'string' || url.length > 1800 || /[\s\\#]/.test(url)) return {imageUrl:''};
   if (!PREVIEW_HOSTS_.has(previewHost_(url))) return {imageUrl:''};
   const cache = CacheService.getScriptCache();
-  const key = 'ogpmeta:' + hash_(url);
+  const key = 'ogpmeta-v2:' + hash_(url);
   const cached = cache.get(key);
   if (cached !== null) { try { return JSON.parse(cached); } catch { return {imageUrl:''}; } }
   let meta = {imageUrl:'',title:'',description:''};
@@ -219,7 +219,7 @@ function previewMeta_(url) {
         continue;
       }
       if (code === 200) {
-        meta = ogMeta_(response.getContentText().slice(0,200000),'https://' + previewHost_(current));
+        meta = ogMeta_(previewHtml_(response, previewHost_(current)).slice(0,200000),'https://' + previewHost_(current));
       }
       break;
     }
@@ -229,6 +229,17 @@ function previewMeta_(url) {
   if (meta.description) result.description = meta.description;
   cache.put(key,JSON.stringify(result),result.imageUrl ? 21600 : 300);
   return result;
+}
+function previewHtml_(response, host) {
+  const headers = response.getHeaders();
+  const contentType = String(headers['Content-Type'] || headers['content-type'] || '');
+  const html = response.getContentText();
+  const declared = (contentType.match(/charset\s*=\s*["']?([\w-]+)/i) ||
+    html.slice(0,16000).match(/<meta\b[^>]*\bcharset\s*=\s*["']?([\w-]+)/i))?.[1]?.toLowerCase();
+  const encodings = {'euc-jp':'EUC-JP','shift_jis':'Windows-31J','shift-jis':'Windows-31J','windows-31j':'Windows-31J','cp932':'Windows-31J'};
+  const charset = encodings[declared] ||
+    (!declared && /^(item|product)\.rakuten\.co\.jp$/.test(host) && html.includes('\uFFFD') ? 'EUC-JP' : '');
+  return charset ? response.getContentText(charset) : html;
 }
 function cleanMetaText_(value) {
   const decoded = String(value)
