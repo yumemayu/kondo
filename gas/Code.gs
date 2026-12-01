@@ -1,0 +1,270 @@
+const GROUPS = {
+  おでかけ: ['旅行','公園','買い物','カフェ・ごはん','イベント','プレイグラウンド','室内施設','未分類'],
+  ほしいもの: ['服・小物','おもちゃ','暮らし','未分類'],
+  アイディア: ['レシピ','工作','おうち遊び','未分類']
+};
+
+// Run once as the owner. The generated spreadsheet is private by default.
+function initializeKondo_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('KONDO_SHEET_ID')) throw new Error('Already initialized');
+  const ss = SpreadsheetApp.create('こんど 家族スペース');
+  ss.getSheets()[0].setName('Records').appendRow(['Record']);
+  props.setProperty('KONDO_SHEET_ID',ss.getId());
+  resetSetupCode_();
+}
+
+function resetSetupCode_() {
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('KONDO_SHEET_ID')) throw new Error('Initialize first');
+  if (readRecords_(sheet_()).some(record => record.data.kind === 'member' && record.data.owner)) {
+    throw new Error('This deployment already has an owner');
+  }
+  const code = secret_();
+  props.setProperty('KONDO_SETUP_HASH', hash_(code));
+  console.log('Owner setup code: ' + code);
+}
+
+function doPost(e) {
+  let lock;
+  try {
+    const raw = e?.postData?.contents;
+    if (!raw || raw.length > 16000) fail_('invalid_request');
+    let input;
+    try { input = JSON.parse(raw); } catch { fail_('invalid_request'); }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) fail_('invalid_request');
+    if (input.action === 'preview') return reply_(previewMeta_(input.url));
+    lock = LockService.getScriptLock();
+    if (!lock.tryLock(5000)) fail_('busy');
+    const result = dispatch_(input, sheet_());
+    SpreadsheetApp.flush();
+    return reply_(result);
+  } catch (error) {
+    if (!error.publicCode) console.error(String(error));
+    return reply_({error:error.publicCode || 'server_error'});
+  } finally {
+    if (lock && lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function reply_(value) {
+  return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
+}
+function fail_(code) { throw Object.assign(new Error(code), {publicCode:code}); }
+function sheet_() {
+  const id = PropertiesService.getScriptProperties().getProperty('KONDO_SHEET_ID');
+  if (!id) fail_('not_configured');
+  return SpreadsheetApp.openById(id).getSheetByName('Records');
+}
+function secret_() { return Utilities.getUuid().replace(/-/g,'') + Utilities.getUuid().replace(/-/g,''); }
+function validSecret_(value) { return typeof value==='string' && /^[a-f0-9]{64}$/.test(value); }
+function hash_(value) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,value,Utilities.Charset.UTF_8)
+    .map(byte => ((byte+256)%256).toString(16).padStart(2,'0')).join('');
+}
+function readRecords_(sheet) {
+  const count=sheet.getLastRow()-1;
+  return count>0 ? sheet.getRange(2,1,count,1).getValues()
+    .map(([value],index) => value ? {row:index+2,data:JSON.parse(value)} : null).filter(Boolean) : [];
+}
+function write_(sheet, records, data, existing) {
+  const value=JSON.stringify(data);
+  if (value.length>45000) fail_('record_too_large');
+  if (existing) {
+    sheet.getRange(existing.row,1).setValue(value);
+    existing.data=data;
+  } else {
+    sheet.appendRow([value]);
+    records.push({row:sheet.getLastRow(),data});
+  }
+}
+function member_(secret, owner, name = '') {
+  return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
+}
+function snapshot_(records, member) {
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,
+    memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
+    entries:records
+      .filter(record=>record.data.kind==='card')
+      .map(record=>record.data.item)};
+}
+function dispatch_(input, sheet) {
+  const {action,session} = input;
+  if (!['state','create','join','invite','card','vote','deleteCard'].includes(action)) fail_('invalid_request');
+  if (action!=='state' && !validSecret_(session)) fail_('invalid_session');
+  if (action==='state' && !validSecret_(session)) return {memberId:null,supportsMemberNames:true};
+  const records=readRecords_(sheet);
+  const sessionHash=hash_(session);
+  const member=records.find(record=>record.data.kind==='member'&&record.data.tokenHash===sessionHash)?.data;
+  if (action==='state') return member?snapshot_(records,member):{memberId:null,supportsMemberNames:true};
+  if (action==='create') {
+    if (member?.owner) return snapshot_(records,member);
+    if (member || records.some(record=>record.data.kind==='member'&&record.data.owner)) fail_('already_joined');
+    const expected=PropertiesService.getScriptProperties().getProperty('KONDO_SETUP_HASH');
+    if (!expected || !validSecret_(input.setupCode)||hash_(input.setupCode)!==expected) fail_('invalid_setup');
+    const owner=member_(session,true);
+    write_(sheet,records,owner);
+    return snapshot_(records,owner);
+  }
+  if (action==='join') {
+    if (member) return snapshot_(records,member);
+    if (!validSecret_(input.code)) fail_('invalid_invite');
+    const invite=records.find(record=>record.data.kind==='invite'&&record.data.tokenHash===hash_(input.code)&&record.data.expires>Date.now());
+    if (!invite) fail_('invalid_invite');
+    const name=typeof input.name==='string'?input.name.trim():'';
+    if (!name||name.length>30||/[\u0000-\u001F\u007F-\u009F]/.test(name)) fail_('invalid_name');
+    if (records.filter(record=>record.data.kind==='member').length>=30) fail_('member_limit');
+    const guest=member_(session,false,name);
+    write_(sheet,records,guest,invite);
+    return snapshot_(records,guest);
+  }
+  if (!member) fail_('membership_required');
+  if (action==='invite') {
+    if (!member.owner) fail_('owner_required');
+    const active=records.filter(record=>record.data.kind==='invite'&&record.data.expires>Date.now());
+    if (active.length>=20) fail_('too_many_invites');
+    const reusable=records.find(record=>record.data.kind==='invite'&&record.data.expires<=Date.now());
+    const code=secret_();
+    write_(sheet,records,{kind:'invite',tokenHash:hash_(code),expires:Date.now()+86400000},reusable);
+    return {code};
+  }
+  const id=action==='card'?input.item?.id:input.id;
+  if (typeof id!=='string'||!/^[a-f\d-]{36}$/i.test(id)) fail_('invalid_card');
+  const record=records.find(record=>record.data.kind==='card'&&record.data.item.id===id);
+  const prior=record?.data.item;
+  if (action === 'deleteCard') {
+    if (!member.owner) fail_('owner_required');
+    if (!prior) return snapshot_(records,member);
+    if (prior.version !== input.version) fail_('card_changed');
+    sheet.deleteRow(record.row);
+    return snapshot_(records.filter(entry => entry !== record),member);
+  }
+  if (action==='vote') {
+    if (!prior) fail_('not_found');
+    if (typeof input.vote!=='boolean') fail_('invalid_vote');
+    const votes=new Set(prior.votes);
+    if (input.vote) votes.add(member.id);
+    else votes.delete(member.id);
+    if (votes.size!==prior.votes.length) write_(sheet,records,{kind:'card',item:{...prior,votes:[...votes]}},record);
+  } else {
+    if ((prior?.version??null)!==(input.item.version??null)) fail_('card_changed');
+    if (!prior && records.filter(record=>record.data.kind==='card').length>=500) fail_('card_limit');
+    write_(sheet,records,{kind:'card',item:cleanCard_(input.item,prior)},record);
+  }
+  return snapshot_(records,member);
+}
+
+function cleanUrl_(value, optional=false, httpsOnly=false) {
+  if (optional && !value) return '';
+  const pattern=httpsOnly?/^https:\/\/[^\s/@?#]+(?:[/?#]|$)/i:/^https?:\/\/[^\s/@?#]+(?:[/?#]|$)/i;
+  if (typeof value!=='string'||value.length>2500||/[\s\\]/.test(value)||!pattern.test(value)) fail_('invalid_url');
+  return value;
+}
+function cleanDate_(value) { return typeof value==='string'&&/^\d{4}-\d\d-\d\d$/.test(value)?value:''; }
+function cleanCard_(item, prior) {
+  if (typeof item.title!=='string'||!item.title.trim()||!Object.hasOwn(GROUPS,item.type)||!GROUPS[item.type].includes(item.category)) fail_('invalid_card');
+  return {
+    id:item.id,title:item.title.trim().slice(0,120),url:cleanUrl_(item.url),type:item.type,category:item.category,
+    labels:Array.isArray(item.labels)?item.labels.filter(x=>typeof x==='string').slice(0,20).map(x=>x.slice(0,60)):[],
+    price:item.type==='ほしいもの'&&Number.isSafeInteger(item.price)&&item.price>=0&&item.price<=999999999?item.price:null,
+    date:cleanDate_(item.date),added:prior?.added||new Date().toISOString(),
+    imageUrl:cleanUrl_(item.imageUrl,true,true),
+    travelMinutes:Number.isInteger(item.travelMinutes)&&item.travelMinutes>=0&&item.travelMinutes<=100000?item.travelMinutes:null,
+    visitStatus:['candidate','planned','visited'].includes(item.visitStatus)?item.visitStatus:undefined,
+    visitedOn:cleanDate_(item.visitedOn),version:(prior?.version||0)+1,votes:prior?.votes||[]
+  };
+}
+const PREVIEW_HOSTS_ = new Set([
+  'www.jalan.net','travel.rakuten.co.jp','www.ikyu.com','www.jtb.co.jp','paipunokemuri.com',
+  'www.amazon.co.jp','amazon.co.jp','www.amazon.com','amazon.com',
+  'item.rakuten.co.jp','product.rakuten.co.jp',
+  'jp.shein.com','www.shein.com','m.shein.com','shein.com',
+  'ja.aliexpress.com','www.aliexpress.com','m.aliexpress.com','aliexpress.com'
+]);
+function previewHost_(url) {
+  const match = typeof url === 'string' && url.match(/^https:\/\/([^/?#]+)(?:[/?#]|$)/i);
+  return match ? match[1].toLowerCase() : '';
+}
+function resolveRedirect_(current, location) {
+  const loc = String(location || '').trim();
+  if (!loc || loc.length > 2500 || /[\s\\]/.test(loc)) return '';
+  if (/^https:\/\//i.test(loc)) return loc.split('#')[0];
+  if (/^http:\/\//i.test(loc)) return '';
+  const origin = 'https://' + previewHost_(current);
+  if (loc.startsWith('//')) return ('https:' + loc).split('#')[0];
+  if (loc.startsWith('/')) return origin + loc.split('#')[0];
+  const path = current.slice(origin.length).split(/[?#]/)[0];
+  const dir = path.slice(0, path.lastIndexOf('/') + 1) || '/';
+  return origin + dir + loc.split('#')[0];
+}
+function previewMeta_(url) {
+  if (typeof url !== 'string' || url.length > 1800 || /[\s\\#]/.test(url)) return {imageUrl:''};
+  if (!PREVIEW_HOSTS_.has(previewHost_(url))) return {imageUrl:''};
+  const cache = CacheService.getScriptCache();
+  const key = 'ogpmeta:' + hash_(url);
+  const cached = cache.get(key);
+  if (cached !== null) { try { return JSON.parse(cached); } catch { return {imageUrl:''}; } }
+  let meta = {imageUrl:'',title:'',description:''};
+  try {
+    let current = url;
+    for (let hop = 0; hop < 5; hop++) {
+      const response = UrlFetchApp.fetch(current,{followRedirects:false,muteHttpExceptions:true,
+        headers:{'User-Agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36','Accept-Language':'ja,en;q=0.8'}});
+      const code = response.getResponseCode();
+      if (code >= 300 && code < 400) {
+        const headers = response.getHeaders();
+        const next = resolveRedirect_(current, headers['Location'] || headers['location']);
+        if (!next || !PREVIEW_HOSTS_.has(previewHost_(next))) break;
+        current = next;
+        continue;
+      }
+      if (code === 200) {
+        meta = ogMeta_(response.getContentText().slice(0,200000),'https://' + previewHost_(current));
+      }
+      break;
+    }
+  } catch {}
+  const result = {imageUrl:meta.imageUrl || ''};
+  if (meta.title) result.title = meta.title;
+  if (meta.description) result.description = meta.description;
+  cache.put(key,JSON.stringify(result),result.imageUrl ? 21600 : 300);
+  return result;
+}
+function cleanMetaText_(value) {
+  const decoded = String(value)
+    .replace(/&#x([0-9a-f]+);/gi, (_,h) => String.fromCodePoint(parseInt(h,16)))
+    .replace(/&#(\d+);/g, (_,d) => String.fromCodePoint(parseInt(d,10)))
+    .replace(/&quot;/gi,'"').replace(/&apos;|&#39;/gi,"'")
+    .replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
+    .replace(/&amp;/gi,'&');
+  return decoded.replace(/\s+/g,' ').trim().slice(0,300);
+}
+function ogMeta_(html,origin) {
+  const head = html.split(/<\/head\s*>/i,1)[0];
+  const meta = {imageUrl:'',title:'',description:''};
+  for (const tag of head.match(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi) || []) {
+    const attrs = Object.create(null);
+    for (const m of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+      attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4];
+    }
+    const key = (attrs.property || attrs.name || '').toLowerCase();
+    const content = (attrs.content || '').trim();
+    if (!content) continue;
+    if (!meta.imageUrl && /^og:image(?::(?:secure_url|url))?$/.test(key)) {
+      let value = content.replace(/&(?:amp|#38|#x26);/gi,'&');
+      if (value.startsWith('//')) value = 'https:' + value;
+      else if (value.startsWith('/')) value = origin + value;
+      if (value.length <= 2500 && /^https:\/\/[^\s/@?#]+[\/]/i.test(value) && !/[\s\\<>]/.test(value)) meta.imageUrl = value;
+    } else if (!meta.title && key === 'og:title') {
+      meta.title = cleanMetaText_(content);
+    } else if (!meta.description && (key === 'og:description' || key === 'description')) {
+      meta.description = cleanMetaText_(content);
+    }
+  }
+  if (!meta.title) {
+    const titleTag = head.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (titleTag) meta.title = cleanMetaText_(titleTag[1]);
+  }
+  return meta;
+}
+// END OF Code.gs
