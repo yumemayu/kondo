@@ -148,6 +148,12 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #activeFilters button { flex:none; }
 #homeQuick { margin-top:12px; justify-content:center; }
 #previewOriginal { display:inline-flex; min-height:44px; align-items:center; padding:6px 12px; border-radius:12px; background:var(--accent); color:var(--accent-text); font-weight:700; }
+.editor-categories { border:0; margin:0; padding:0; min-width:0; }
+.editor-categories legend { padding:0; margin-bottom:6px; }
+#editorCategoryButtons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+#editorCategoryButtons button { min-height:44px; padding:6px; font-size:.92rem; }
+#editorCategoryButtons button[aria-pressed="true"] { border-color:var(--accent-text); font-weight:700; }
+#editorCategoryButtons button[aria-pressed="true"]::before { content:"✓ " / ""; }
 #listFilters { margin:12px 0; }
 #listFilters summary { cursor:pointer; padding:9px 13px; width:fit-content; border:1px solid var(--line); border-radius:12px; background:#fff; font-weight:700; }
 #categories { margin-top:8px; }
@@ -223,7 +229,11 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <p id="source" class="muted"></p>
 <button id="editorPreview" type="button" hidden>投稿をプレビュー</button>
 <label>リスト <select name="type"></select></label>
-<label>カテゴリ <select name="category"></select></label>
+<fieldset class="editor-categories">
+<legend>カテゴリ</legend>
+<select name="category" hidden></select>
+<div id="editorCategoryButtons"></div>
+</fieldset>
 <label>タイトル（任意） <input name="title" maxlength="120"></label>
 <details id="editorDetails">
 <summary>詳細を追加</summary>
@@ -1141,11 +1151,33 @@ function suggestOutingCategory(url, title, choices) {
   }
   return '未分類';
 }
+function markEditorCategory() {
+  const selected = field('category').value;
+  for (const button of $('editorCategoryButtons').children) {
+    button.setAttribute('aria-pressed',String(button.value === selected));
+  }
+}
+function setEditorCategories(values, selected) {
+  const select = field('category');
+  options(select,values,values.includes(selected) ? selected : '未分類');
+  $('editorCategoryButtons').replaceChildren(...values.map(value => {
+    const button = element('button',t(value));
+    button.type = 'button';
+    button.value = value;
+    button.onclick = () => {
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+    return button;
+  }));
+  markEditorCategory();
+}
 function updateCategorySuggestion() {
   if (!suggestEditorCategory || field('type').value !== 'おでかけ') return;
   field('category').value = suggestOutingCategory(urlFrom(field('url').value),field('title').value,groups['おでかけ']);
+  markEditorCategory();
 }
-field('category').onchange = () => { suggestEditorCategory = false; };
+field('category').onchange = () => { suggestEditorCategory = false; markEditorCategory(); };
 field('title').oninput = updateCategorySuggestion;
 function syncTravelField() {
   const show = field('type').value==='おでかけ';
@@ -1156,7 +1188,7 @@ function syncTravelField() {
   field('price').disabled = !wishlist;
 }
 field('type').onchange = () => {
-  options(field('category'),groups[field('type').value],'未分類');
+  setEditorCategories(groups[field('type').value],'未分類');
   suggestEditorCategory = !editing;
   updateCategorySuggestion();
   syncTravelField();
@@ -1175,7 +1207,7 @@ function openEditor(item) {
   $('source').textContent='';
   $('editTitle').textContent=item ? t('リンクを編集') : t('リンクを追加');
   options(field('type'),Object.keys(groups),item?.type || type);
-  options(field('category'),groups[field('type').value],item?.category || (category==='すべて' ? '未分類' : category));
+  setEditorCategories(groups[field('type').value],item?.category || (category==='すべて' ? '未分類' : category));
   field('url').value=item?.url || '';
   field('url').required=!item || Boolean(item.url);
   field('title').value=item?.title || '';
@@ -1379,7 +1411,8 @@ function displaySharedCard() {
   field('url').dispatchEvent(new Event('input'));
   field('title').value = shared.title;
   options(field('type'),Object.keys(groups),shared.type);
-  options(field('category'),groups[shared.type],shared.category);
+  setEditorCategories(groups[shared.type],shared.category);
+  suggestEditorCategory = false;
   field('labels').value = shared.labels.join('、');
   syncTravelField();
 }
