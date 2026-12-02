@@ -83,7 +83,7 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,supportsOutingPoints:true,supportsMonthlyPlans:true,
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,supportsOutingPoints:true,supportsMonthlyPlans:true,supportsWishlistPoints:true,
     plans:Object.fromEntries(records.filter(record=>record.data.kind==='monthPlan').map(record=>[record.data.month,record.data.plan])),
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
@@ -210,12 +210,34 @@ function cardText_(value, previous, limit) {
   return typeof value === 'string' ? value.trim().slice(0,limit) : previous || '';
 }
 const OUTING_POINTS_ = {"海外旅行":12,"国内宿泊":5,"実家泊":4,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
+function wishlistBudgetPoints(price) {
+  if (!Number.isSafeInteger(price) || price < 0 || price > 999999999) return null;
+  return [[1000,1],[3000,2],[10000,3],[30000,5],[50000,8]].find(([limit]) => price <= limit)?.[1] ?? 10;
+}
+function validWishlistPoints_(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 100;
+}
+function validPurchaseDay_(value) {
+  const day = cleanDate_(value);
+  if (!day) return '';
+  const date = new Date(day+'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === day &&
+    day <= Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd') ? day : '';
+}
 function cleanCard_(item, prior) {
   if (typeof item.title!=='string'||!item.title.trim()||!Object.hasOwn(GROUPS,item.type)||!(GROUPS[item.type].includes(item.category) || (prior?.type === item.type && prior.category === item.category))) fail_('invalid_card');
+  const wishlist = item.type === 'ほしいもの';
+  const previousWish = prior?.type === 'ほしいもの' ? prior : null;
+  const price = wishlist && Number.isSafeInteger(item.price) && item.price >= 0 && item.price <= 999999999 ? item.price : null;
+  const manualPoints = item.wishlistPointsManual === true && validWishlistPoints_(item.points) ? item.points
+    : item.wishlistPointsManual === false ? null
+    : previousWish?.wishlistPointsManual && validWishlistPoints_(previousWish.points) ? previousWish.points : null;
+  const purchasedOn = wishlist ? (item.purchasedOn === undefined ? previousWish?.purchasedOn || '' : validPurchaseDay_(item.purchasedOn)) : undefined;
+  if (wishlist && item.purchasedOn && !purchasedOn) fail_('invalid_purchase_date');
   return {
     id:item.id,title:item.title.trim().slice(0,120),url:cleanUrl_(item.url,true),type:item.type,category:item.category,
     labels:Array.isArray(item.labels)?item.labels.filter(x=>typeof x==='string').slice(0,20).map(x=>x.slice(0,60)):[],
-    price:item.type==='ほしいもの'&&Number.isSafeInteger(item.price)&&item.price>=0&&item.price<=999999999?item.price:null,
+    price,purchasedOn,wishlistPointsManual:wishlist ? manualPoints !== null : undefined,
     date:cleanDate_(item.date),added:prior?.added||new Date().toISOString(),
     imageUrl:cleanUrl_(item.imageUrl,true,true),
     extraImageUrls:Array.isArray(item.extraImageUrls) ? item.extraImageUrls.slice(0,4).map(url=>cleanUrl_(url,true,true)).filter(Boolean) : prior?.extraImageUrls || [],
@@ -227,7 +249,7 @@ function cleanCard_(item, prior) {
     visitStatus:['candidate','planned','visited'].includes(item.visitStatus)?item.visitStatus:undefined,
     regular:item.type==='おでかけ' && (typeof item.regular==='boolean' ? item.regular : Boolean(prior?.regular)),
     recurringSourceId:prior?.recurringSourceId || (typeof item.recurringSourceId==='string' && /^[a-f\d-]{36}$/i.test(item.recurringSourceId) ? item.recurringSourceId : undefined),
-    points:item.type==='おでかけ' ? (Number.isInteger(item.points) && item.points>=0 && item.points<=100 ? item.points : prior?.points ?? OUTING_POINTS_[item.category] ?? 0) : undefined,
+    points:item.type==='おでかけ' ? (Number.isInteger(item.points) && item.points>=0 && item.points<=100 ? item.points : prior?.points ?? OUTING_POINTS_[item.category] ?? 0) : wishlist ? manualPoints ?? wishlistBudgetPoints(price) : undefined,
     wantComments:prior?.wantComments,
     lastWantedAt:prior?.lastWantedAt,
     visitedOn:cleanDate_(item.visitedOn),version:(prior?.version||0)+1,votes:prior?.votes||[]
@@ -400,5 +422,40 @@ function applyRegularOutingMigration() {
     }
     SpreadsheetApp.flush();
     console.log('Regular outings migrated: '+count);
+  } finally { lock.releaseLock(); }
+}
+
+function wishlistMigrationItem_(item) {
+  if (item.type !== 'ほしいもの') return null;
+  const labels = item.labels || [];
+  const pointLabel = /^\s*(\d{1,3})\s*pt\s*$/i;
+  const pointsFromLabel = label => Number(label.match(pointLabel)?.[1]);
+  const labelPoints = labels.map(pointsFromLabel).find(validWishlistPoints_);
+  const manual = (item.wishlistPointsManual === true && validWishlistPoints_(item.points)) || labelPoints !== undefined;
+  const points = item.wishlistPointsManual === true && validWishlistPoints_(item.points)
+    ? item.points : labelPoints ?? wishlistBudgetPoints(item.price);
+  const remaining = labels.filter(label => !validWishlistPoints_(pointsFromLabel(label)));
+  if (points === (item.points ?? null) && manual === Boolean(item.wishlistPointsManual) && remaining.length === labels.length) return null;
+  return {...item,points,wishlistPointsManual:manual,labels:remaining,version:(item.version || 0)+1};
+}
+
+function applyWishlistPointsMigration() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = sheet_();
+    const records = readRecords_(sheet);
+    let migrated = 0;
+    let labelsRemoved = 0;
+    for (const record of records) {
+      if (record.data.kind !== 'card') continue;
+      const item = wishlistMigrationItem_(record.data.item);
+      if (!item) continue;
+      labelsRemoved += (record.data.item.labels || []).length - item.labels.length;
+      write_(sheet,records,{...record.data,item},record);
+      migrated++;
+    }
+    SpreadsheetApp.flush();
+    console.log(JSON.stringify({migrated,labelsRemoved}));
   } finally { lock.releaseLock(); }
 }
