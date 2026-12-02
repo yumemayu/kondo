@@ -1,5 +1,5 @@
 const GROUPS = {
-  おでかけ: ['旅行','公園','買い物','カフェ・ごはん','イベント','プレイグラウンド','室内施設','美術館','アクティビティ','未分類'],
+  おでかけ: ["海外旅行","国内宿泊","実家泊","日帰り遠出","体験","近場イベント・施設","近場の公園","買い物","カフェ・ごはん","未分類"],
   ほしいもの: ['服・小物','おもちゃ','暮らし','未分類'],
   アイディア: ['レシピ','工作','おうち遊び','未分類']
 };
@@ -83,7 +83,7 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,supportsOutingPoints:true,
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
       .filter(record=>record.data.kind==='card')
@@ -190,8 +190,9 @@ function cleanDate_(value) { return typeof value==='string'&&/^\d{4}-\d\d-\d\d$/
 function cardText_(value, previous, limit) {
   return typeof value === 'string' ? value.trim().slice(0,limit) : previous || '';
 }
+const OUTING_POINTS_ = {"海外旅行":12,"国内宿泊":5,"実家泊":4,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
 function cleanCard_(item, prior) {
-  if (typeof item.title!=='string'||!item.title.trim()||!Object.hasOwn(GROUPS,item.type)||!GROUPS[item.type].includes(item.category)) fail_('invalid_card');
+  if (typeof item.title!=='string'||!item.title.trim()||!Object.hasOwn(GROUPS,item.type)||!(GROUPS[item.type].includes(item.category) || (prior?.type === item.type && prior.category === item.category))) fail_('invalid_card');
   return {
     id:item.id,title:item.title.trim().slice(0,120),url:cleanUrl_(item.url),type:item.type,category:item.category,
     labels:Array.isArray(item.labels)?item.labels.filter(x=>typeof x==='string').slice(0,20).map(x=>x.slice(0,60)):[],
@@ -205,6 +206,7 @@ function cleanCard_(item, prior) {
     outingPlace:item.type==='おでかけ' ? cardText_(item.outingPlace,prior?.outingPlace,120) : '',
     travelMinutes:Number.isInteger(item.travelMinutes)&&item.travelMinutes>=0&&item.travelMinutes<=100000?item.travelMinutes:null,
     visitStatus:['candidate','planned','visited'].includes(item.visitStatus)?item.visitStatus:undefined,
+    points:item.type==='おでかけ' ? (Number.isInteger(item.points) && item.points>=0 && item.points<=100 ? item.points : prior?.points ?? OUTING_POINTS_[item.category] ?? 0) : undefined,
     wantComments:prior?.wantComments,
     lastWantedAt:prior?.lastWantedAt,
     visitedOn:cleanDate_(item.visitedOn),version:(prior?.version||0)+1,votes:prior?.votes||[]
@@ -315,3 +317,48 @@ function ogMeta_(html,origin) {
   return meta;
 }
 // END OF Code.gs
+
+function outingPointsMigrationReport() {
+  migrateOutingPoints_(false);
+}
+function applyOutingPointsMigration() {
+  migrateOutingPoints_(true);
+}
+function migrateOutingPoints_(apply) {
+  const lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet=sheet_();
+    const records=readRecords_(sheet);
+    const report=[];
+    for (const record of records) {
+      if (record.data.kind!=='card' || record.data.item.type!=='おでかけ') continue;
+      const item=record.data.item;
+      const updated=outingsMigrationItem_(item);
+      if (!updated) continue;
+      report.push({title:item.title,from:item.category,to:updated.category,points:updated.points,pointLabelsRemoved:item.labels.length-updated.labels.length});
+      if (apply) write_(sheet,records,{...record.data,item:updated},record);
+    }
+    if (apply) SpreadsheetApp.flush();
+    console.log(JSON.stringify({apply,count:report.length,cards:report}));
+  } finally { lock.releaseLock(); }
+}
+function outingsMigrationItem_(item) {
+  const rules=[
+    ['海外旅行',/ソウル.*(?:パッケージ|3泊)|Seoul Package Trip/i],
+    ['国内宿泊',/パイプのけむり|大野屋|亀の井|ニューフジヤ|ザ.?ランタン.*大宮|伊東園ホテル|The Lantown|Itoen Hotel/i],
+    ['体験',/ガラス体験|サンドブラスト|フュージング|Sandblasting Workshop|Glass Fusing Workshop/i],
+    ['日帰り遠出',/ポーラ美術館|ガラスの森美術館|彫刻の森美術館|伊豆ぐらんぱる公園|姫の沢公園|Pola Museum|Hakone Glass|Open.Air Museum|Izu Granpal|Himenosawa Park/i],
+    ['近場イベント・施設',/東京メガイルミ|ギャラクシティ|鉄道ふれあいフェア|Tokyo Mega Illumi|Galaxcity|Omiya Train Fair/i],
+    ['近場の公園',/舎人公園|北鹿浜公園|Toneri Park|Kitakashihama Park/i]
+  ];
+  const oldLabels=item.labels || [];
+  const pointLabel=/^\s*(\d{1,3})\s*pt\s*$/i;
+  const match=oldLabels.map(label=>label.match(pointLabel)).find(label=>label && Number(label[1])<=100);
+  const labels=match ? oldLabels.filter(label=>!pointLabel.test(label)) : oldLabels;
+  const keep=item.category==='買い物' || item.category==='カフェ・ごはん' || /^https?:\/\/(?:[^/]+\.)?(?:instagram\.com|threads\.(?:net|com)|tiktok\.com|youtube\.com|youtu\.be|x\.com|twitter\.com|facebook\.com|pinterest\.[a-z.]+)(?:[/?#]|$)/i.test(item.url || '');
+  const category=keep ? item.category : rules.find(([,pattern])=>pattern.test(item.title || ''))?.[0] || item.category;
+  const points=match ? Number(match[1]) : item.points ?? OUTING_POINTS_[category];
+  if (category===item.category && labels===oldLabels && points===item.points) return null;
+  return {...item,category,points,labels,version:(item.version||0)+1};
+}
