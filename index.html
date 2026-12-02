@@ -228,6 +228,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .link-description { overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
 .social-card-media img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; }
 .social-card-media iframe { display:block; width:100%; height:290px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
+.card-photos img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:.8rem; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -286,6 +287,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label>英語メモ（任意） <input name="noteEn" lang="en" maxlength="500"></label>
 </div>
 <label>写真のURL（任意） <input name="imageUrl" inputmode="url" maxlength="2500" placeholder="https://…"></label>
+<details id="extraPhotoFields" hidden><summary>写真を追加（最大5枚）</summary><label>写真2のURL <input name="imageUrl2" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真3のURL <input name="imageUrl3" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真4のURL <input name="imageUrl4" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真5のURL <input name="imageUrl5" inputmode="url" maxlength="2500" placeholder="https://…"></label></details>
 <label>ラベル（任意・読点またはカンマ区切り） <input name="labels" placeholder="プール付き、温泉"></label>
 <label>予定日（任意） <input name="date" type="date"></label>
 <label id="priceField" hidden>金額（円・任意） <input name="price" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
@@ -433,6 +435,12 @@ const english = {
   "再読み込み": "Try again",
   "このリンクは家族スペースに参加済みの端末で開けます。": "Open this link on a device that has joined the family space.",
   "家族のリストを見るには、この端末で家族スペースに参加してください。": "Join the family space on this device to see your family’s lists.",
+  "写真を追加（最大5枚）": "Add photos (up to 5)",
+  "写真を見る": "View photos",
+  "写真2のURL": "Photo 2 URL",
+  "写真3のURL": "Photo 3 URL",
+  "写真4のURL": "Photo 4 URL",
+  "写真5のURL": "Photo 5 URL",
   "写真のURL（任意）": "Photo URL (optional)",
   "写真には https の画像URLを入力してください。": "Enter an HTTPS image URL for the photo.",
   "家から": "From home",
@@ -1230,6 +1238,24 @@ function card(item) {
     inside.append(tags,actions);
     article.append(makeCover(item),inside);
   }
+  if (item.extraImageUrls?.length) {
+    const gallery = element('details','');
+    const urls = [item.imageUrl,...item.extraImageUrls].filter(Boolean);
+    gallery.append(element('summary',t('写真を見る')+' ('+urls.length+')'));
+    const photos = element('div','','grid card-photos');
+    gallery.append(photos);
+    gallery.addEventListener('toggle',() => {
+      if (!gallery.open || photos.childElementCount) return;
+      for (const url of urls) {
+        const image = element('img','');
+        image.alt = displayTitle(item);
+        image.loading = 'lazy';
+        image.src = url;
+        photos.append(image);
+      }
+    });
+    inside.append(gallery);
+  }
   article.append(footer);
   return article;
 }
@@ -1366,6 +1392,9 @@ function openEditor(item) {
   $('cardLanguageFields').hidden = Boolean(family && !family.supportsCardLanguages);
   for (const key of ['titleEn','noteJa','noteEn']) field(key).value = item?.[key] || '';
   field('imageUrl').value=item?.imageUrl || '';
+  $('extraPhotoFields').hidden = Boolean(family && !family.supportsCardGallery);
+  $('extraPhotoFields').open = Boolean(item?.extraImageUrls?.length);
+  for (const [i,key] of ["imageUrl2","imageUrl3","imageUrl4","imageUrl5"].entries()) field(key).value = item?.extraImageUrls?.[i] || '';
   field('labels').value=item?.labels.join('、') || '';
   field('date').value=item?.date || '';
   field('travelMinutes').value=item?.travelMinutes ?? '';
@@ -1405,18 +1434,26 @@ form.onsubmit = async event => {
   }
   const duplicate = url && entries.find(entry => entry.id!==editing?.id && entry.url && canonical(new URL(entry.url))===canonical(url));
   if (duplicate) { $('error').textContent=t('このリンクは登録済みです。'); return; }
-  const rawImage = field('imageUrl').value.trim();
-  const image = rawImage && urlFrom(rawImage);
-  if (rawImage && (!/^https:\/\//i.test(rawImage) || image?.protocol !== 'https:' ||
-      /[\s\\<>]/.test(rawImage) || image.href.length > 2500)) {
-    $('editorDetails').open = true;
-    $('error').textContent = t('写真には https の画像URLを入力してください。');
-    field('imageUrl').focus();
-    return;
+  const photoKeys = $('extraPhotoFields').hidden ? ['imageUrl'] : ['imageUrl','imageUrl2','imageUrl3','imageUrl4','imageUrl5'];
+  const photoUrls = [];
+  for (const key of photoKeys) {
+    const rawImage = field(key).value.trim();
+    if (!rawImage) continue;
+    const image = urlFrom(rawImage);
+    if (!/^https:\/\//i.test(rawImage) || image?.protocol !== 'https:' ||
+        /[\s\\<>]/.test(rawImage) || image.href.length > 2500) {
+      $('editorDetails').open = true;
+      if (key !== 'imageUrl') $('extraPhotoFields').open = true;
+      $('error').textContent = t('写真には https の画像URLを入力してください。');
+      field(key).focus();
+      return;
+    }
+    if (!photoUrls.includes(image.href)) photoUrls.push(image.href);
   }
   const minutes = field('travelMinutes').valueAsNumber;
   const item = {
-    imageUrl: image?.href || youtubeThumbnail(url),
+    imageUrl: photoUrls[0] || youtubeThumbnail(url),
+    ...(photoKeys.length > 1 ? {extraImageUrls:photoUrls.slice(1)} : {}),
     description: editing?.url === url?.href ? editing?.description || '' : '',
     price:field('type').value==='ほしいもの' && Number.isSafeInteger(field('price').valueAsNumber) ? field('price').valueAsNumber : null,
     travelMinutes:field('type').value==='おでかけ' && Number.isInteger(minutes) && minutes>=0 ? minutes : null,
