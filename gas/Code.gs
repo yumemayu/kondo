@@ -1,5 +1,5 @@
 const GROUPS = {
-  おでかけ: ['旅行','公園','買い物','カフェ・ごはん','イベント','プレイグラウンド','室内施設','未分類'],
+  おでかけ: ['旅行','公園','買い物','カフェ・ごはん','イベント','プレイグラウンド','室内施設','美術館','アクティビティ','未分類'],
   ほしいもの: ['服・小物','おもちゃ','暮らし','未分類'],
   アイディア: ['レシピ','工作','おうち遊び','未分類']
 };
@@ -82,7 +82,7 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
       .filter(record=>record.data.kind==='card')
