@@ -278,6 +278,14 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .trading-points { right:.55rem; display:grid; place-items:center; width:3.15rem; aspect-ratio:1; border:2px solid white; border-radius:50%; background:linear-gradient(135deg,var(--rim-light),var(--rim)); color:#141414; box-shadow:0 2px 7px #0005; font-size:.88rem; }
 .trading-stars { color:var(--ink-tier); font-size:.8rem; }
 .month-points { width:fit-content; background:#efe5fb; color:#422a60; border-radius:1rem; padding:.45rem .85rem; font-weight:750; }
+#monthlyPlanDialog { width:min(680px,calc(100vw - 28px)); }
+.plan-category { min-width:0; padding:.45rem .7rem; margin:.4rem 0; border:1px solid var(--line); border-radius:.7rem; }
+.plan-category > label { display:flex; align-items:center; gap:.65rem; margin:0; }
+.plan-category select { min-height:42px; width:auto; max-width:100%; }
+.plan-slot { margin:.35rem 0; }
+.plan-slot select { flex:1 1 13rem; min-width:0; }
+.month-points[data-goal] { background:#dff2de; color:#164924; }
+#regularOutingField input { width:auto; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -286,7 +294,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
   <button id="dismissInstall" aria-label="閉じる">×</button>
   <p id="installHelp" role="status" hidden></p>
 </section>
-<button class="primary add-link" id="add">＋ リンク追加</button>
+<button class="primary add-link" id="add">＋ カードを追加</button>
 <div class="save-toast" id="saveToast" role="status" aria-atomic="true"></div>
 <main id="main">
 <section class="home-panel" id="homePanel" aria-labelledby="homeTitle" hidden>
@@ -305,7 +313,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <section id="familyLoad" hidden><div class="loading-deck" id="loadingDeck" aria-hidden="true" hidden><span></span><span>♡</span></div><p role="status" id="familyLoadText"></p><button id="retryFamilyLoad" hidden>再読み込み</button>
 <div id="familySkeleton" class="grid" aria-hidden="true"><div class="family-placeholder"></div><div class="family-placeholder"></div></div></section>
 <p id="budgetTotal" role="status" hidden></p>
-<p id="monthPoints" class="month-points" hidden></p>
+<div class="row"><p id="monthPoints" class="month-points" hidden></p><button id="openMonthlyPlan" hidden>月のおでかけ計画</button></div>
 <details id="listFilters">
 <summary id="listFiltersTitle">絞り込み・並び替え</summary>
 <div class="row filters" id="categories" aria-label="カテゴリ"></div>
@@ -318,16 +326,27 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <section id="ideaPick" aria-label="こんど試してみる？" hidden></section>
 <section class="grid" id="cards" aria-label="保存したリンク"></section>
 </main>
+<dialog id="monthlyPlanDialog" aria-labelledby="monthlyPlanTitle">
+<h3 id="monthlyPlanTitle">月のおでかけ計画</h3>
+<label>対象月 <input id="planMonth" type="month"></label>
+<p class="month-points" id="planTotals" role="status"></p>
+<div id="planSlots"></div>
+<p id="planNotice" role="status"></p>
+<div class="row"><button type="button" id="closePlan">閉じる</button><button type="button" class="primary" id="savePlan">計画を保存</button></div>
+</dialog>
 <dialog id="editor"><form id="editForm"><div class="editor-heading"><h3 id="editTitle">リンクを追加</h3><button type="button" id="deleteCard" class="card-delete" hidden>カードを削除</button></div>
-<label>リンク <input name="url" required placeholder="https://…" inputmode="url"></label>
-<p id="source" class="muted"></p>
-<button id="editorPreview" type="button" hidden>投稿をプレビュー</button>
 <label>リスト <select name="type"></select></label>
 <fieldset class="editor-categories">
 <legend>カテゴリ</legend>
 <select name="category" hidden></select>
 <div id="editorCategoryButtons"></div>
 </fieldset>
+<label id="newCardPoints" hidden>初期ポイント <input id="initialCardPoints" type="number" min="0" max="100" step="1"></label>
+<button type="button" class="primary" id="editorNext">次へ</button>
+<div id="editorContent">
+<label>リンク（任意） <input name="url" placeholder="https://…" inputmode="url"></label>
+<p id="source" class="muted"></p>
+<button id="editorPreview" type="button" hidden>投稿をプレビュー</button>
 <label>タイトル（任意） <input name="title" maxlength="120"></label>
 <details id="editorDetails">
 <summary>詳細を追加</summary>
@@ -343,10 +362,12 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label id="priceField" hidden>金額（円・任意） <input name="price" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
 <label id="outingPlaceField" hidden>場所（任意） <input name="outingPlace" maxlength="120" placeholder="文京区、箱根、上野駅"></label>
 <label id="outingPointsField" hidden>おでかけポイント <input name="points" type="number" min="0" max="100" step="1" inputmode="numeric"></label>
+<label id="regularOutingField" hidden><input name="regular" type="checkbox"> 定番</label>
 <label id="travelField">家から何分？（任意） <input name="travelMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="30"></label>
 </details>
+</div>
 <p id="error" role="alert"></p>
-<div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary">保存する</button></div>
+<div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary" id="editorSave">保存する</button></div>
 </form></dialog>
 <dialog id="wantCommentDialog" aria-labelledby="wantCommentHeading">
 <form id="wantCommentForm"><h3 id="wantCommentHeading">行きたい理由</h3>
@@ -543,6 +564,25 @@ const english = {
   "おでかけポイント":"Outing points",
   "今月":"This month",
   "目標":"Goal",
+  "＋ カードを追加":"＋ Add card",
+  "カードを追加":"Add card",
+  "リンク（任意）":"Link (optional)",
+  "リンクなしのカードにはタイトルを入力してください。":"Enter a title for a card without a link.",
+  "初期ポイント":"Starting points",
+  "次へ":"Next",
+  "定番":"Regular",
+  "月のおでかけ計画":"Monthly outing plan",
+  "対象月":"Month",
+  "計画を保存":"Save plan",
+  "計画":"Planned",
+  "実績":"Completed",
+  "目標まで":"To goal",
+  "目標達成":"Goal reached",
+  "カードを選ぶ":"Choose a card",
+  "保存してから記録できます。":"Save the plan before recording visits.",
+  "計画を保存しました。":"Plan saved.",
+  "計画を保存できませんでした。":"Could not save the plan.",
+  "この月の計画を読み直しますか？未保存の変更は破棄されます。":"Reload the plan for this month? Unsaved changes will be lost.",
   "写真のURL（任意）": "Photo URL (optional)",
   "写真には https の画像URLを入力してください。": "Enter an HTTPS image URL for the photo.",
   "家から": "From home",
@@ -1028,12 +1068,13 @@ function render(shuffleIdea = false) {
   $('activeFilters').hidden = !filters.length;
   $('activeFilterText').textContent = filters.join(' · ');
   $('activeFilterText').title = filters.join(' · ');
-  $('add').textContent = t(category === 'すべて' ? '＋ リンク追加' : '＋ このカテゴリに追加');
+  $('add').textContent = t(category === 'すべて' ? '＋ カードを追加' : '＋ このカテゴリに追加');
   $('tabs').replaceChildren(...Object.keys(groups).map(name => chip(t(name),type===name,() => {
     selectListRoute(routeFor(name));
   })));
   const monthPoints = $('monthPoints');
   monthPoints.hidden = waiting || type !== 'おでかけ' || !pointsEnabled();
+  $('openMonthlyPlan').hidden = waiting || type !== 'おでかけ' || !monthlyPlansEnabled();
   if (!monthPoints.hidden) {
     const month = todayInJapan().slice(0,7);
     const total = entries.filter(item => item.type==='おでかけ' && visitStatus(item)==='visited' && item.visitedOn?.slice(0,7)===month)
@@ -1415,7 +1456,7 @@ function card(item) {
   else if (state !== 'visited' && item.date) meta.append(' · '+t('予定')+' '+item.date);
   if (item.type==='おでかけ' && item.travelMinutes != null) meta.append(' · '+travelLabel(item.travelMinutes));
   if (item.type==='ほしいもの' && Number.isSafeInteger(item.price)) meta.append(' · '+yen(item.price));
-  if (!item.url) meta.append(' · '+t('サンプル'));
+  if (item.id.startsWith('demo-')) meta.append(' · '+t('サンプル'));
   const tags = element('div','','row');
   tags.append(...item.labels.map(label => element('span',displayLabel(item,label),'tag')));
   const actions = element('div','','actions');
@@ -1481,6 +1522,7 @@ function card(item) {
     actions.append(link);
   }
   const title = element('h3',displayTitle(item));
+  if (item.regular) tags.prepend(element('span',t('定番'),'tag'));
   const place = item.type === 'おでかけ' && item.outingPlace ? element('p','📍 '+item.outingPlace,'outing-place') : null;
   const note = language === 'en' ? item.noteEn || item.noteJa : item.noteJa || item.noteEn;
   const alternateTitle = language === 'en' ? item.titleEn && item.title : item.titleEn;
@@ -1591,20 +1633,21 @@ async function commit(next, message) {
   return true;
 }
 function openVisit(item, status) {
-  visitTarget = {item,status};
+  visitTarget = {item,status,recordId:crypto.randomUUID()};
   const recording = status === 'visited';
   $('visitTitle').textContent = recording ? t('行った日を記録') : t('行くに決める');
   $('visitDateLabel').textContent = recording ? t('行った日') : t('予定日（任意）');
   const date = $('visitDate');
   date.required = recording;
   date.max = recording ? todayInJapan() : '';
+  date.min = '';
   date.value = recording ? item.visitedOn || todayInJapan() : item.date || '';
   $('resetVisit').hidden = visitStatus(item) === 'candidate';
   $('visitError').textContent = '';
   $('visitDialog').showModal();
 }
 async function updateVisit(status) {
-  const {item} = visitTarget;
+  const {item,recordId} = visitTarget;
   const date = $('visitDate').value;
   const changes = {visitStatus:status};
   if (status === 'planned') changes.date = date;
@@ -1613,13 +1656,18 @@ async function updateVisit(status) {
   if (status !== 'visited') changes.visitedOn = '';
   const previousFilter = visitFilter;
   if (visitFilter !== 'all') visitFilter = status;
-  if (!await commit(entries.map(entry => entry.id===item.id ? {...entry,...changes} : entry),
+  const repeat = status === 'visited' && item.regular && visitStatus(item) !== 'visited';
+  const next = repeat ? [...entries,{...item,id:recordId,version:undefined,regular:false,
+    recurringSourceId:item.id,votes:[],wantComments:undefined,added:new Date().toISOString(),date:'',...changes}]
+    : entries.map(entry => entry.id===item.id ? {...entry,...changes} : entry);
+  if (!await commit(next,
     status==='visited' ? t('行った日を記録しました') : status==='planned' ? t('行く予定に追加しました') : t('候補に戻しました'))) {
     visitFilter = previousFilter;
     $('visitError').textContent = t('保存できませんでした。');
     return;
   }
   $('visitDialog').close();
+  if ($('monthlyPlanDialog').open) renderMonthlyPlan();
 }
 $('visitForm').onsubmit = event => { event.preventDefault(); updateVisit(visitTarget.status); };
 $('cancelVisit').onclick = () => $('visitDialog').close();
@@ -1676,11 +1724,13 @@ function updateCategorySuggestion() {
   if (!suggestEditorCategory || field('type').value !== 'おでかけ') return;
   field('category').value = suggestOutingCategory(urlFrom(field('url').value),field('title').value,groups['おでかけ']);
   field('points').value = outingPoints[field('category').value] ?? 0;
+  $('initialCardPoints').value = field('points').value;
   markEditorCategory();
 }
 field('category').onchange = () => {
   suggestEditorCategory = false;
   field('points').value = outingPoints[field('category').value] ?? 0;
+  $('initialCardPoints').value = field('points').value;
   markEditorCategory();
 };
 field('title').oninput = updateCategorySuggestion;
@@ -1691,6 +1741,9 @@ function syncTravelField() {
   field('outingPlace').disabled = !showPlace;
   $('outingPointsField').hidden = !show || !pointsEnabled();
   field('points').disabled = !show || !pointsEnabled();
+  $('regularOutingField').hidden = !show || !monthlyPlansEnabled();
+  field('regular').disabled = !show || !monthlyPlansEnabled();
+  $('newCardPoints').hidden = !show || !pointsEnabled() || !$('editorContent').hidden;
   $('travelField').hidden = !show;
   field('travelMinutes').disabled = !show;
   const wishlist = field('type').value==='ほしいもの';
@@ -1707,6 +1760,156 @@ form.addEventListener('invalid', event => {
   const details = $('editorDetails');
   if (details.contains(event.target)) details.open=true;
 }, true);
+const localPlansKey = 'kondo-monthly-plans';
+let localPlans = {};
+try { localPlans = JSON.parse(localStorage.getItem(localPlansKey)) || {}; } catch {}
+const planCategories = Object.keys(outingPoints);
+let planMonth;
+let planDraft;
+let planVersion;
+let planDirty;
+function loadMonthlyPlan(month) {
+  planMonth = month;
+  const plan = (family ? family.plans : localPlans)?.[month];
+  planVersion = plan?.version || 0;
+  planDraft = Object.fromEntries(planCategories.map(category=>[category,[...(plan?.slots?.[category] || [])]]));
+  planDirty = false;
+  $('planNotice').textContent = '';
+  renderMonthlyPlan();
+}
+function renderMonthlyPlan() {
+  const byId = new Map(entries.map(item=>[item.id,item]));
+  const visits = entries.filter(item=>item.type==='おでかけ' && visitStatus(item)==='visited' && item.visitedOn?.slice(0,7)===planMonth);
+  const actual = visits.reduce((sum,item)=>sum+pointsFor(item),0);
+  const selected = Object.values(planDraft).flat().filter(Boolean);
+  let estimated = 0;
+  const rows = planCategories.map(category=>{
+    const picks = planDraft[category];
+    const row = element('fieldset','','plan-category');
+    row.append(element('legend',t(category)+' · '+outingPoints[category]+'pt'));
+    const countLabel = element('label',language==='en' ? 'Number of outings' : '回数');
+    const count = document.createElement('select');
+    for (let n=0;n<=20;n++) count.add(new Option(n,n));
+    count.value = picks.length;
+    count.onchange = () => {
+      const size = Number(count.value);
+      planDraft[category] = Array.from({length:size},(_,i)=>picks[i] || '');
+      planDirty = true;
+      renderMonthlyPlan();
+    };
+    countLabel.append(count);
+    row.append(countLabel);
+    picks.forEach((id,index)=>{
+      const item = byId.get(id);
+      estimated += item ? pointsFor(item) : outingPoints[category];
+      const choices = entries.filter(entry=>entry.type==='おでかけ' && entry.category===category &&
+        (entry.id===id || (visitStatus(entry)!=='visited' && (entry.regular || !selected.includes(entry.id)))));
+      const line = element('div','','row plan-slot');
+      const select = document.createElement('select');
+      select.setAttribute('aria-label',t(category)+' '+(index+1));
+      select.add(new Option(t('カードを選ぶ'),''));
+      for (const entry of choices) select.add(new Option(displayTitle(entry)+' · ♡ '+entry.votes.length+(entry.regular ? ' · '+t('定番') : ''),entry.id));
+      if (id && !choices.some(entry=>entry.id===id)) select.add(new Option(item ? displayTitle(item) : t('日付未設定'),id));
+      select.value = id;
+      select.onchange = () => {
+        picks[index] = select.value;
+        planDirty = true;
+        renderMonthlyPlan();
+      };
+      line.append(select);
+      if (item) {
+        const occurrences = picks.slice(0,index+1).filter(pick=>pick===id).length;
+        const completed = item.regular ? visits.filter(visit=>visit.recurringSourceId===id).length >= occurrences
+          : visitStatus(item)==='visited';
+        const record = element('button',t('行った'));
+        record.disabled = completed || planDirty || planMonth > todayInJapan().slice(0,7);
+        record.onclick = () => {
+          openVisit(item,'visited');
+          const date = $('visitDate');
+          date.min = planMonth+'-01';
+          const [year,month] = planMonth.split('-').map(Number);
+          const end = planMonth+'-'+new Date(year,month,0).getDate();
+          date.max = end < todayInJapan() ? end : todayInJapan();
+          date.value = todayInJapan().startsWith(planMonth) ? todayInJapan() : date.min;
+        };
+        line.append(record);
+      }
+      row.append(line);
+    });
+    return row;
+  });
+  $('planSlots').replaceChildren(...rows);
+  $('planTotals').textContent = t('計画')+' '+estimated+'pt / '+t('目標')+' 8pt · '+t('実績')+' '+actual+'pt · '+
+    (estimated>=8 ? '✓ '+t('目標達成') : t('目標まで')+' '+(8-estimated)+'pt');
+  $('planTotals').toggleAttribute('data-goal',estimated>=8);
+  $('savePlan').disabled = !planDirty;
+  if (planDirty) $('planNotice').textContent = t('保存してから記録できます。');
+}
+$('openMonthlyPlan').onclick = () => {
+  const month = todayInJapan().slice(0,7);
+  $('planMonth').value = month;
+  loadMonthlyPlan(month);
+  $('monthlyPlanDialog').showModal();
+};
+$('planMonth').onchange = () => {
+  const input = $('planMonth');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.value) ||
+      (planDirty && !confirm(t('この月の計画を読み直しますか？未保存の変更は破棄されます。')))) {
+    input.value = planMonth;
+    return;
+  }
+  loadMonthlyPlan(input.value);
+};
+$('closePlan').onclick = () => {
+  if (!planDirty || confirm(t('この月の計画を読み直しますか？未保存の変更は破棄されます。'))) $('monthlyPlanDialog').close();
+};
+$('monthlyPlanDialog').addEventListener('cancel',event=>{
+  if (planDirty && !confirm(t('この月の計画を読み直しますか？未保存の変更は破棄されます。'))) event.preventDefault();
+});
+$('savePlan').onclick = async () => {
+  if (!planDirty || $('savePlan').disabled) return;
+  $('savePlan').disabled = true;
+  $('planMonth').disabled = true;
+  $('planSlots').inert = true;
+  try {
+    const month = planMonth;
+    if (family) {
+      if (!await familyMutation('/api/savePlan',{month,slots:planDraft,version:planVersion},'計画を保存しました。')) throw Error('plan');
+    } else {
+      const saved = {...localPlans,[month]:{version:planVersion+1,slots:planDraft}};
+      localStorage.setItem(localPlansKey,JSON.stringify(saved));
+      localPlans = saved;
+    }
+    if (planMonth===month) {
+      loadMonthlyPlan(month);
+      $('planNotice').textContent = t('計画を保存しました。');
+    }
+  } catch {
+    $('savePlan').disabled = false;
+    $('planNotice').textContent = t('計画を保存できませんでした。');
+  } finally {
+    $('planMonth').disabled = false;
+    $('planSlots').inert = false;
+  }
+};
+function monthlyPlansEnabled() { return !family || Boolean(family.supportsMonthlyPlans); }
+function setEditorStep(content) {
+  $('editorContent').hidden = !content;
+  $('editorSave').hidden = !content;
+  $('editorSave').disabled = !content;
+  $('editorNext').hidden = content;
+  $('newCardPoints').hidden = content || field('type').value !== 'おでかけ' || !pointsEnabled();
+  $('initialCardPoints').value = field('points').value;
+}
+$('editorNext').onclick = () => {
+  const initial = $('initialCardPoints');
+  if (!$('newCardPoints').hidden && !initial.reportValidity()) return;
+  if (!$('newCardPoints').hidden) field('points').value = initial.value;
+  suggestEditorCategory = false;
+  setEditorStep(true);
+  $('editorDetails').open = true;
+  field('title').focus();
+};
 function openEditor(item) {
   editing=item || null;
   suggestEditorCategory = !item && (category==='すべて' || category==='未分類');
@@ -1715,11 +1918,11 @@ function openEditor(item) {
   $('deleteCard').hidden = !item || Boolean(family && (!family.owner || !family.supportsCardDeletion));
   $('error').textContent='';
   $('source').textContent='';
-  $('editTitle').textContent=item ? t('リンクを編集') : t('リンクを追加');
+  $('editTitle').textContent=item ? t('リンクを編集') : t('カードを追加');
   options(field('type'),Object.keys(groups),item?.type || type);
   setEditorCategories(groups[field('type').value],item?.category || (category==='すべて' ? '未分類' : category));
   field('url').value=item?.url || '';
-  field('url').required=!item || Boolean(item.url);
+  field('url').required=Boolean(family && !family.supportsMonthlyPlans);
   field('title').value=item?.title || '';
   $('cardLanguageFields').hidden = Boolean(family && !family.supportsCardLanguages);
   for (const key of ['titleEn','noteJa','noteEn']) field(key).value = item?.[key] || '';
@@ -1729,12 +1932,14 @@ function openEditor(item) {
   for (const [i,key] of ["imageUrl2","imageUrl3","imageUrl4","imageUrl5"].entries()) field(key).value = item?.extraImageUrls?.[i] || '';
   field('labels').value=item?.labels.join('、') || '';
   field('date').value=item?.date || '';
+  field('regular').checked = Boolean(item?.regular);
   field('points').value = item ? pointsFor(item) : outingPoints[field('category').value] ?? 0;
   field('outingPlace').value = item?.outingPlace || '';
   field('travelMinutes').value=item?.travelMinutes ?? '';
   field('price').value=item?.price ?? '';
   syncTravelField();
   field('url').dispatchEvent(new Event('input'));
+  setEditorStep(Boolean(item));
   $('editor').showModal();
 }
 $('deleteCard').onclick = async () => {
@@ -1762,7 +1967,13 @@ form.onsubmit = async event => {
   event.preventDefault();
   const raw = field('url').value.trim();
   const url = urlFrom(raw);
-  if ((!editing || raw) && !url) {
+  if (!$('editorContent').hidden && !raw && !field('title').value.trim() && !field('titleEn').value.trim()) {
+    $('error').textContent=t('リンクなしのカードにはタイトルを入力してください。');
+    field('title').focus();
+    return;
+  }
+  if ($('editorContent').hidden) { $('editorNext').click(); return; }
+  if ((field('url').required || raw) && !url) {
     $('error').textContent=t('http または https のリンクを入力してください。');
     return;
   }
@@ -1790,11 +2001,12 @@ form.onsubmit = async event => {
     ...(photoKeys.length > 1 ? {extraImageUrls:photoUrls.slice(1)} : {}),
     description: editing?.url === url?.href ? editing?.description || '' : '',
     price:field('type').value==='ほしいもの' && Number.isSafeInteger(field('price').valueAsNumber) ? field('price').valueAsNumber : null,
+    ...(!field('regular').disabled ? {regular:field('regular').checked} : {}),
     ...(field('outingPlace').disabled ? {} : {outingPlace:field('outingPlace').value.trim()}),
     ...(!field('points').disabled ? {points: Number.isInteger(field('points').valueAsNumber) ? field('points').valueAsNumber : outingPoints[field('category').value] ?? 0} : {}),
     travelMinutes:field('type').value==='おでかけ' && Number.isInteger(minutes) && minutes>=0 ? minutes : null,
     id:editing?.id || crypto.randomUUID(),version:editing?.version,
-    title:field('title').value.trim() || (url && (videoSource(url) || instagram(url) || threadsPost(url) ? (language==='en' ? t(linkSource(url))+' post' : linkSource(url)+'の投稿') : url.hostname)) || t('タイトル未設定'),
+    title:field('title').value.trim() || field('titleEn').value.trim() || (url && (videoSource(url) || instagram(url) || threadsPost(url) ? (language==='en' ? t(linkSource(url))+' post' : linkSource(url)+'の投稿') : url.hostname)) || t('タイトル未設定'),
     url:url?.href || '',type:field('type').value,category:field('category').value,
     labels:[...new Set(field('labels').value.split(/[,、，]/).map(label => label.trim()).filter(Boolean))],
     votes:editing?.votes || [],added:editing?.added || new Date().toISOString(),date:field('date').value
@@ -2139,7 +2351,7 @@ $('copyInvite').onclick = async () => {
   catch { input.focus(); input.select(); }
 };
 async function refreshFamily() {
-  if (familyBusy || document.visibilityState==='hidden' || $('editor').open || $('visitDialog').open || $('pastDialog').open || $('photoAlbum').open || $('wantCommentDialog').open) return;
+  if (familyBusy || document.visibilityState==='hidden' || $('editor').open || $('visitDialog').open || $('pastDialog').open || $('photoAlbum').open || $('wantCommentDialog').open || $('monthlyPlanDialog').open) return;
   familyBusy=true;
   try {
     const snapshot=await requestFamily('/api/state');
