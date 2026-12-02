@@ -83,7 +83,8 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,supportsOutingPoints:true,
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,supportsOutingPoints:true,supportsMonthlyPlans:true,
+    plans:Object.fromEntries(records.filter(record=>record.data.kind==='monthPlan').map(record=>[record.data.month,record.data.plan])),
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
       .filter(record=>record.data.kind==='card')
@@ -91,7 +92,7 @@ function snapshot_(records, member) {
 }
 function dispatch_(input, sheet) {
   const {action,session} = input;
-  if (!['state','create','join','invite','card','vote','deleteCard','makeTransfer','acceptTransfer'].includes(action)) fail_('invalid_request');
+  if (!['state','create','join','invite','card','vote','deleteCard','makeTransfer','acceptTransfer','savePlan'].includes(action)) fail_('invalid_request');
   if (action!=='state' && !validSecret_(session)) fail_('invalid_session');
   if (action==='state' && !validSecret_(session)) return {memberId:null,supportsMemberNames:true};
   const records=readRecords_(sheet);
@@ -148,6 +149,24 @@ function dispatch_(input, sheet) {
     write_(sheet,records,{kind:'invite',tokenHash:hash_(code),expires:Date.now()+86400000},reusable);
     return {code};
   }
+  if (action==='savePlan') {
+    const month=input.month;
+    if (typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail_('invalid_plan');
+    const record=records.find(record=>record.data.kind==='monthPlan'&&record.data.month===month);
+    const previous=record?.data.plan;
+    if ((previous?.version||0)!==input.version) fail_('card_changed');
+    const slots={};
+    for (const category of Object.keys(OUTING_POINTS_)) {
+      const picks=input.slots?.[category];
+      if (!Array.isArray(picks)||picks.length>20) fail_('invalid_plan');
+      slots[category]=picks.map(id => {
+        if (id==='' || (typeof id==='string' && /^[a-f\d-]{36}$/i.test(id))) return id;
+        fail_('invalid_plan');
+      });
+    }
+    write_(sheet,records,{kind:'monthPlan',month,plan:{version:(previous?.version||0)+1,slots}},record);
+    return snapshot_(records,member);
+  }
   const id=action==='card'?input.item?.id:input.id;
   if (typeof id!=='string'||!/^[a-f\d-]{36}$/i.test(id)) fail_('invalid_card');
   const record=records.find(record=>record.data.kind==='card'&&record.data.item.id===id);
@@ -194,7 +213,7 @@ const OUTING_POINTS_ = {"海外旅行":12,"国内宿泊":5,"実家泊":4,"日帰
 function cleanCard_(item, prior) {
   if (typeof item.title!=='string'||!item.title.trim()||!Object.hasOwn(GROUPS,item.type)||!(GROUPS[item.type].includes(item.category) || (prior?.type === item.type && prior.category === item.category))) fail_('invalid_card');
   return {
-    id:item.id,title:item.title.trim().slice(0,120),url:cleanUrl_(item.url),type:item.type,category:item.category,
+    id:item.id,title:item.title.trim().slice(0,120),url:cleanUrl_(item.url,true),type:item.type,category:item.category,
     labels:Array.isArray(item.labels)?item.labels.filter(x=>typeof x==='string').slice(0,20).map(x=>x.slice(0,60)):[],
     price:item.type==='ほしいもの'&&Number.isSafeInteger(item.price)&&item.price>=0&&item.price<=999999999?item.price:null,
     date:cleanDate_(item.date),added:prior?.added||new Date().toISOString(),
@@ -206,6 +225,8 @@ function cleanCard_(item, prior) {
     outingPlace:item.type==='おでかけ' ? cardText_(item.outingPlace,prior?.outingPlace,120) : '',
     travelMinutes:Number.isInteger(item.travelMinutes)&&item.travelMinutes>=0&&item.travelMinutes<=100000?item.travelMinutes:null,
     visitStatus:['candidate','planned','visited'].includes(item.visitStatus)?item.visitStatus:undefined,
+    regular:item.type==='おでかけ' && (typeof item.regular==='boolean' ? item.regular : Boolean(prior?.regular)),
+    recurringSourceId:prior?.recurringSourceId || (typeof item.recurringSourceId==='string' && /^[a-f\d-]{36}$/i.test(item.recurringSourceId) ? item.recurringSourceId : undefined),
     points:item.type==='おでかけ' ? (Number.isInteger(item.points) && item.points>=0 && item.points<=100 ? item.points : prior?.points ?? OUTING_POINTS_[item.category] ?? 0) : undefined,
     wantComments:prior?.wantComments,
     lastWantedAt:prior?.lastWantedAt,
@@ -361,4 +382,23 @@ function outingsMigrationItem_(item) {
   const points=match ? Number(match[1]) : item.points ?? OUTING_POINTS_[category];
   if (category===item.category && labels===oldLabels && points===item.points) return null;
   return {...item,category,points,labels,version:(item.version||0)+1};
+}
+
+function applyRegularOutingMigration() {
+  const lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet=sheet_();
+    const records=readRecords_(sheet);
+    let count=0;
+    for (const record of records) {
+      const item=record.data.item;
+      if (record.data.kind!=='card' || item.type!=='おでかけ' || !item.labels?.includes('定番')) continue;
+      const updated={...item,regular:true,labels:item.labels.filter(label=>label!=='定番'),version:(item.version||0)+1};
+      write_(sheet,records,{...record.data,item:updated},record);
+      count++;
+    }
+    SpreadsheetApp.flush();
+    console.log('Regular outings migrated: '+count);
+  } finally { lock.releaseLock(); }
 }
