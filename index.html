@@ -486,6 +486,10 @@ const english = {
   "ひとこと（任意）": "Short comment (optional)",
   "ひとことを書く": "Add a comment",
   "ひとことを編集": "Edit my comment",
+  "ニックネームを30文字以内で入力してください。": "Enter a nickname of 30 characters or fewer.",
+  "家族スペースの参加人数が上限に達しています。": "This family space has reached its member limit.",
+  "参加情報を保存できません。このリンクをSafariで開いてください。": "Membership could not be saved. Open this link in Safari.",
+  "家族スペースへの接続に時間がかかっています。もう一度お試しください。": "The family space took too long to respond. Please try again.",
   "写真のURL（任意）": "Photo URL (optional)",
   "写真には https の画像URLを入力してください。": "Enter an HTTPS image URL for the photo.",
   "家から": "From home",
@@ -668,6 +672,7 @@ function readListRoute() {
 let listRoute = readListRoute();
 let type = listRoutes[listRoute] || 'おでかけ';
 let familyLoad = '';
+let familyLoadError;
 function selectListRoute(key, push = true) {
   if (push) {
     const url = new URL(location.href);
@@ -970,7 +975,7 @@ function render(shuffleIdea = false) {
   $('familyLoad').hidden = !waiting;
   $('familyLoadText').textContent = waiting ? t(familyLoad === 'loading'
     ? '家族のリストを読み込んでいます…'
-    : familyLoad === 'error' ? '接続できませんでした。時間をおいて再度お試しください。'
+    : familyLoad === 'error' ? familyErrorMessage(familyLoadError)
     : '家族のリストを見るには、この端末で家族スペースに参加してください。') : '';
   $('familyLoad').toggleAttribute('data-loading',familyLoad === 'loading');
   $('loadingDeck').hidden = familyLoad !== 'loading';
@@ -1891,20 +1896,30 @@ $('shuffleHome').onclick = () => {
   }
 };
 async function requestFamily(path, data = {}) {
-  let session = localStorage.getItem(familySessionKey);
-  if (!session && path !== '/api/state') {
-    session = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2,'0')).join('');
-    localStorage.setItem(familySessionKey,session);
-  }
-  if (!session && path === '/api/state' && !location.hash.startsWith('#family=')) return {memberId:null};
-  const response = await fetch(GAS_ENDPOINT,{
-    method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
-    body:JSON.stringify({...data,action:path.slice(5),session}),
-    credentials:'omit',redirect:'follow',signal:AbortSignal.timeout(15000)
-  });
-  const result = await response.json();
-  if (!response.ok || result.error) throw new Error(result.error || 'connection_failed');
-  return result;
+  let session;
+  try {
+    session = localStorage.getItem(familySessionKey);
+    if (!session && path !== '/api/state') {
+      session = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2,'0')).join('');
+      localStorage.setItem(familySessionKey,session);
+    }
+  } catch { throw new Error('family_storage'); }
+  if (!session && path === '/api/state') return {memberId:null,supportsMemberNames:true};
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(),15000);
+  try {
+    const response = await fetch(GAS_ENDPOINT,{
+      method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      body:JSON.stringify({...data,action:path.slice(5),session}),
+      credentials:'omit',redirect:'follow',signal:controller.signal
+    });
+    const result = await response.json();
+    if (!response.ok || result.error) throw new Error(result.error || 'connection_failed');
+    return result;
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('family_timeout');
+    throw error;
+  } finally { clearTimeout(timeout); }
 }
 function acceptFamily(snapshot) {
   supportsMemberNames = Boolean(snapshot.supportsMemberNames);
@@ -1947,13 +1962,16 @@ function showFamilyDialog() {
     : '空の家族スペースを作成します。個人のカードはこのブラウザに残ります。');
   if (!$('familyDialog').open) $('familyDialog').showModal();
 }
+function familyErrorMessage(error) {
+  const messages = {"invalid_invite":"招待が無効か、期限が切れています。","invalid_setup":"セットアップコードを確認してください。","invalid_name":"ニックネームを30文字以内で入力してください。","member_limit":"家族スペースの参加人数が上限に達しています。","family_storage":"参加情報を保存できません。このリンクをSafariで開いてください。","family_timeout":"家族スペースへの接続に時間がかかっています。もう一度お試しください。"};
+  return Object.hasOwn(messages,error.message) ? messages[error.message] : '接続できませんでした。時間をおいて再度お試しください。';
+}
 async function familyDialogAction(action) {
   if (familyBusy) return;
   familyBusy = true;
   try { await action(); }
   catch(error) {
-    $('familyNotice').textContent = t(error.message==='invalid_invite'
-      ? '招待が無効か、期限が切れています。' : error.message==='invalid_setup' ? 'セットアップコードを確認してください。' : '接続できませんでした。時間をおいて再度お試しください。');
+    $('familyNotice').textContent = t(familyErrorMessage(error));
   } finally { familyBusy=false; }
 }
 $('familyButton').onclick = showFamilyDialog;
@@ -2072,7 +2090,8 @@ async function startFamily() {
     else if (!$('add').disabled) openIncomingLink();
     setInterval(refreshFamily,15000);
     document.addEventListener('visibilitychange',refreshFamily);
-  } catch {
+  } catch (error) {
+    familyLoadError = error;
     familyLoad = 'error';
     render();
   }
