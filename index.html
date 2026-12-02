@@ -377,6 +377,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 </dialog>
 <dialog id="pastDialog" aria-labelledby="pastTitle"><form id="pastForm">
 <h3 id="pastTitle">過去のおでかけを記録</h3>
+<button type="button" id="openPastList">行ったリストを見る</button>
 <label>場所の名前 <input id="pastPlace" required maxlength="120"></label>
 <label>行った日 <input id="pastDate" type="date" required></label>
 <label>カテゴリ <select id="pastCategory"></select></label>
@@ -447,6 +448,7 @@ const english = {
   "ニックネーム":"Nickname",
   "ニックネームを入力してください。":"Enter a nickname.",
   "参加メンバー":"Family members",
+  "行ったリストを見る": "View past outings",
   "過去のおでかけを記録": "Record a past outing",
   "場所の名前": "Place name",
   "日付未設定": "Date unknown",
@@ -1803,6 +1805,10 @@ $('recordPast').onclick = () => {
   $('pastDialog').showModal();
 };
 $('pastCancel').onclick = () => $('pastDialog').close();
+$('openPastList').onclick = () => {
+  $('pastDialog').close();
+  $('visitedList').click();
+};
 $('pastForm').onsubmit = async event => {
   event.preventDefault();
   const title = $('pastPlace').value.trim();
