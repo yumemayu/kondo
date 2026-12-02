@@ -82,7 +82,7 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
       .filter(record=>record.data.kind==='card')
@@ -176,6 +176,7 @@ function cleanCard_(item, prior) {
     titleEn:cardText_(item.titleEn,prior?.titleEn,120),
     noteJa:cardText_(item.noteJa,prior?.noteJa,500),
     noteEn:cardText_(item.noteEn,prior?.noteEn,500),
+    outingPlace:item.type==='おでかけ' ? cardText_(item.outingPlace,prior?.outingPlace,120) : '',
     travelMinutes:Number.isInteger(item.travelMinutes)&&item.travelMinutes>=0&&item.travelMinutes<=100000?item.travelMinutes:null,
     visitStatus:['candidate','planned','visited'].includes(item.visitStatus)?item.visitStatus:undefined,
     visitedOn:cleanDate_(item.visitedOn),version:(prior?.version||0)+1,votes:prior?.votes||[]
