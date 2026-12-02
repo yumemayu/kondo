@@ -95,6 +95,12 @@ dialog[open] { animation: dialog-enter .2s ease-out; }
 #shareLine[hidden] { display: none; }
 @media(max-width:480px) { .bar { flex-wrap: wrap; } }
 .home-panel { margin: 0 0 24px; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); border-radius: 22px; background: #ffffffed; box-shadow: 0 12px 24px -21px #2939558a; }
+.rally-history { width:min(620px,calc(100% - 2rem)); }
+.rally-history li { margin-block:.45rem; }
+.rally-album { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:10px; }
+.rally-album button { display:grid; gap:6px; overflow:hidden; padding:0 0 8px; text-align:left; }
+.rally-album .cover { aspect-ratio:4/3; width:100%; border-radius:0; }
+.rally-album strong,.rally-album small { padding-inline:8px; overflow-wrap:anywhere; }
 .month-dashboard { display:grid; gap:22px; padding:12px 0 0; }
 .month-dashboard section { position:relative; padding:18px 14px 14px; border:1px solid #e9dfed; border-radius:17px; background:#fff; color:#37274a; box-shadow:0 4px 0 #e9dfed; min-width:0; }
 .month-dashboard section::before { content:""; position:absolute; top:-8px; left:calc(50% - 37px); width:74px; height:16px; transform:rotate(-5deg); background:repeating-linear-gradient(45deg,#d8c4f3 0 5px,#e9dbfa 5px 10px); opacity:.9; pointer-events:none; }
@@ -362,6 +368,12 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <div class="sort-control" id="sortControl"><label>並び順 <select id="sort" name="listSort"><option value="recent">追加した順（新しい順）</option><option value="ends">終了日が近い順</option><option value="points">ptが大きい順</option><option value="votes">行きたいが多い順</option></select></label></div>
 <section class="grid" id="cards" aria-label="保存したリンク"></section>
 </main>
+<dialog id="rallyHistory" class="rally-history" aria-labelledby="rallyHistoryTitle">
+<h2 id="rallyHistoryTitle">スタンプの記録</h2>
+<label>対象月 <select id="rallyMonth"></select></label>
+<div id="rallyArchive"></div>
+<form method="dialog"><button>閉じる</button></form>
+</dialog>
 <dialog id="monthlyPlanDialog" aria-labelledby="monthlyPlanTitle">
 <h3 id="monthlyPlanTitle">月のおでかけ計画</h3>
 <label>対象月 <input id="planMonth" type="month"></label>
@@ -480,12 +492,13 @@ const tradingTiers = {'海外旅行':['gold',3],'国内宿泊':['blue',2],'実�
 const outingPoints = {"海外旅行":12,"国内宿泊":5,"実家泊":4,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
 function pointsEnabled() { return !family || Boolean(family.supportsOutingPoints); }
 function pointsFor(item) { return item.points ?? (item.type === 'ほしいもの' ? wishlistBudgetPoints(item.price) : outingPoints[item.category]) ?? 0; }
+function rallyRecordDate(item) {
+  if (item.type === 'おでかけ' && visitStatus(item) === 'visited') return item.visitedOn || '';
+  if (wishlistPointsEnabled() && item.type === 'ほしいもの') return item.purchasedOn || '';
+  return '';
+}
 function monthlyActual(month) {
-  return entries.reduce((total,item) => {
-    const outing = item.type === 'おでかけ' && visitStatus(item) === 'visited' && item.visitedOn?.startsWith(month+'-');
-    const purchase = wishlistPointsEnabled() && item.type === 'ほしいもの' && item.purchasedOn?.startsWith(month+'-');
-    return total + (outing || purchase ? pointsFor(item) : 0);
-  },0);
+  return entries.reduce((total,item) => total + (rallyRecordDate(item).startsWith(month+'-') ? pointsFor(item) : 0),0);
 }
 const baseOutingCategories = [...groups['おでかけ']];
 function setOutingCategories(expanded, artActivity) {
@@ -619,6 +632,8 @@ const english = {
   "おでかけポイント":"Outing points",
   "今月の整理":"This month",
   "今月のサマリー":"Monthly summary",
+  "スタンプの記録":"Stamp history",
+  "この月のおでかけ記録はありません。":"No outings recorded this month.",
   "期限が近い順":"Ending soon",
   "今月のプラン":"This month’s plan",
   "終了日（任意）":"End date (optional)",
@@ -1030,6 +1045,15 @@ function renderMonthDashboard(today) {
     button.onclick = () => $('openMonthlyPlan').click();
     planning.append(button);
   }
+  summary.append(rallyProgress(actual,total));
+  if (plan) summary.append(element('p',t('計画')+' '+total+'pt'));
+  const history = element('button',t('スタンプの記録'));
+  history.onclick = openRallyHistory;
+  summary.append(history);
+  $('monthDashboard').replaceChildren(...sections);
+}
+function rallyProgress(actual,total) {
+  const summary = element('div');
   const actualLabel = t('実績')+' '+actual+'pt / '+t('目標')+' 8pt';
   summary.append(element('strong',actualLabel));
   if (actual >= 8) summary.append(element('span','❁ '+t('目標達成'),'rally-goal'));
@@ -1041,9 +1065,55 @@ function renderMonthDashboard(today) {
     stamps.append(stamp);
   }
   summary.append(stamps);
-  if (plan) summary.append(element('p',t('計画')+' '+total+'pt'));
-  $('monthDashboard').replaceChildren(...sections);
+  return summary;
 }
+function rallyHistoryDate(date, options) {
+  return new Intl.DateTimeFormat(language,{...options,timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'));
+}
+function openRallyHistory() {
+  const current = todayInJapan().slice(0,7);
+  const plans = (family ? family.plans : localPlans) || {};
+  const months = new Set([current,...Object.keys(plans),...entries.map(item=>rallyRecordDate(item).slice(0,7))]);
+  const select = $('rallyMonth');
+  select.replaceChildren(...[...months].filter(month=>/^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month<=current)
+    .sort().reverse().map(month=>new Option(rallyHistoryDate(month+'-01',{year:'numeric',month:'long'}),month)));
+  select.value = current;
+  renderRallyArchive();
+  $('rallyHistory').showModal();
+}
+function renderRallyArchive() {
+  const month = $('rallyMonth').value;
+  const records = entries.filter(item=>rallyRecordDate(item).startsWith(month+'-'))
+    .sort((a,b)=>rallyRecordDate(b).localeCompare(rallyRecordDate(a)));
+  const plan = (family ? family.plans : localPlans)?.[month];
+  const byId = new Map(entries.map(item=>[item.id,item]));
+  const planned = planCategories.reduce((total,category)=>total+
+    (plan?.slots?.[category] || []).reduce((points,id)=>points+planSlotPoints(byId.get(id),category),0),0);
+  const archive = $('rallyArchive');
+  archive.replaceChildren(rallyProgress(monthlyActual(month),planned));
+  if (plan) archive.append(element('p',t('計画')+' '+planned+'pt'));
+  const album = element('div',null,'rally-album');
+  const visited = records.filter(item=>item.type==='おでかけ');
+  for (const item of visited) {
+    const card = element('button');
+    const day = rallyHistoryDate(item.visitedOn,{month:'short',day:'numeric'});
+    card.append(makeCover(item),element('strong',displayTitle(item)),element('small',day+' · '+pointsFor(item)+'pt'));
+    card.onclick = () => {
+      $('rallyHistory').close();
+      showHomeCard(item);
+    };
+    album.append(card);
+  }
+  archive.append(visited.length ? album : element('p',t('この月のおでかけ記録はありません。'),'muted'));
+  const purchases = records.filter(item=>item.type==='ほしいもの');
+  if (purchases.length) {
+    archive.append(element('h3',t('買った')));
+    const list = element('ul');
+    for (const item of purchases) list.append(element('li',displayTitle(item)+' · '+pointsFor(item)+'pt'));
+    archive.append(list);
+  }
+}
+$('rallyMonth').onchange = renderRallyArchive;
 function renderHome() {
   $('homeTitle').textContent = t('今月の整理');
   $('shuffleTitle').textContent = t('こんど、どうする？');
