@@ -374,6 +374,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label>予定日（任意） <input name="date" type="date"></label>
 <label id="priceField" hidden>金額（円・任意） <input name="price" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
 <label id="outingPlaceField" hidden>場所（任意） <input name="outingPlace" maxlength="120" placeholder="文京区、箱根、上野駅"></label>
+<label id="wishlistPointsField" hidden>買いものポイント <input name="wishlistPoints" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="自動"></label>
 <label id="outingPointsField" hidden>おでかけポイント <input name="points" type="number" min="0" max="100" step="1" inputmode="numeric"></label>
 <label id="regularOutingField" hidden><input name="regular" type="checkbox"> 定番</label>
 <label id="travelField">家から何分？（任意） <input name="travelMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="30"></label>
@@ -445,11 +446,23 @@ const groups = {
   ほしいもの: ['服・小物','おもちゃ','暮らし','未分類'],
   アイディア: ['レシピ','工作','おうち遊び','未分類']
 };
+function wishlistBudgetPoints(price) {
+  if (!Number.isSafeInteger(price) || price < 0 || price > 999999999) return null;
+  return [[1000,1],[3000,2],[10000,3],[30000,5],[50000,8]].find(([limit]) => price <= limit)?.[1] ?? 10;
+}
+function wishlistPointsEnabled() { return !family || Boolean(family.supportsWishlistPoints); }
 const pointsCategories = ["海外旅行","国内宿泊","実家泊","日帰り遠出","体験","近場イベント・施設","近場の公園","買い物","カフェ・ごはん","未分類"];
 const tradingTiers = {'海外旅行':['gold',3],'国内宿泊':['blue',2],'実家泊':['orange',2],'日帰り遠出':['purple',1],'体験':['teal',1],'近場イベント・施設':['teal',1],'近場の公園':['green',1]};
 const outingPoints = {"海外旅行":12,"国内宿泊":5,"実家泊":4,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
 function pointsEnabled() { return !family || Boolean(family.supportsOutingPoints); }
-function pointsFor(item) { return item.points ?? outingPoints[item.category] ?? 0; }
+function pointsFor(item) { return item.points ?? (item.type === 'ほしいもの' ? wishlistBudgetPoints(item.price) : outingPoints[item.category]) ?? 0; }
+function monthlyActual(month) {
+  return entries.reduce((total,item) => {
+    const outing = item.type === 'おでかけ' && visitStatus(item) === 'visited' && item.visitedOn?.startsWith(month+'-');
+    const purchase = wishlistPointsEnabled() && item.type === 'ほしいもの' && item.purchasedOn?.startsWith(month+'-');
+    return total + (outing || purchase ? pointsFor(item) : 0);
+  },0);
+}
 const baseOutingCategories = [...groups['おでかけ']];
 function setOutingCategories(expanded, artActivity) {
   const categories = [...baseOutingCategories];
@@ -576,6 +589,15 @@ const english = {
   "近場イベント・施設":"Local event or venue",
   "近場の公園":"Local park",
   "おでかけポイント":"Outing points",
+  "買いものポイント":"Wishlist points",
+  "自動":"Automatic",
+  "買った":"Bought",
+  "買った日":"Purchase date",
+  "購入記録を編集":"Edit purchase",
+  "買った日を記録":"Record purchase",
+  "買った日を記録しました":"Purchase recorded",
+  "ほしいものに戻す":"Mark as not bought",
+  "ほしいものに戻しました":"Marked as not bought",
   "今月":"This month",
   "目標":"Goal",
   "＋ カードを追加":"＋ Add card",
@@ -1091,12 +1113,11 @@ function render(shuffleIdea = false) {
     selectListRoute(routeFor(name));
   })));
   const monthPoints = $('monthPoints');
-  monthPoints.hidden = waiting || type !== 'おでかけ' || !pointsEnabled();
+  monthPoints.hidden = waiting || (type !== 'おでかけ' && !(type === 'ほしいもの' && wishlistPointsEnabled())) || !pointsEnabled();
   $('openMonthlyPlan').hidden = waiting || type !== 'おでかけ' || !monthlyPlansEnabled();
   if (!monthPoints.hidden) {
     const month = todayInJapan().slice(0,7);
-    const total = entries.filter(item => item.type==='おでかけ' && visitStatus(item)==='visited' && item.visitedOn?.slice(0,7)===month)
-      .reduce((sum,item)=>sum+pointsFor(item),0);
+    const total = monthlyActual(month);
     monthPoints.textContent = t('今月')+' '+total+'pt / '+t('目標')+' 8pt';
   }
   $('familyLoad').hidden = !waiting;
@@ -1162,7 +1183,7 @@ function render(shuffleIdea = false) {
         .format(new Date(month+'-01T00:00:00Z')) : t('日付未設定');
       const grid = element('div','','grid');
       grid.append(...items.map(card));
-      const total = entries.filter(item=>item.type==='おでかけ' && visitStatus(item)==='visited' && item.visitedOn?.slice(0,7)===month).reduce((sum,item)=>sum+pointsFor(item),0);
+      const total = monthlyActual(month);
       section.append(element('h3',title+(month && pointsEnabled() ? ' · '+total+'pt' : '')),grid);
       return section;
     }));
@@ -1473,6 +1494,14 @@ function card(item) {
   else if (state !== 'visited' && item.date) meta.append(' · '+t('予定')+' '+item.date);
   if (item.type==='おでかけ' && item.travelMinutes != null) meta.append(' · '+travelLabel(item.travelMinutes));
   if (item.type==='ほしいもの' && Number.isSafeInteger(item.price)) meta.append(' · '+yen(item.price));
+  if (item.type==='ほしいもの' && wishlistPointsEnabled()) {
+    if (item.points != null || wishlistBudgetPoints(item.price) != null) meta.append(' · '+pointsFor(item)+'pt');
+    if (item.purchasedOn) {
+      const stamp = element('time',t('買った')+' '+item.purchasedOn);
+      stamp.dateTime = item.purchasedOn;
+      meta.append(' · ',stamp);
+    }
+  }
   if (item.id.startsWith('demo-')) meta.append(' · '+t('サンプル'));
   const tags = element('div','','row');
   tags.append(...item.labels.map(label => element('span',displayLabel(item,label),'tag')));
@@ -1493,6 +1522,11 @@ function card(item) {
     const visit = element('button',state === 'visited' ? t('訪問記録を編集') : t('行った'));
     visit.onclick = () => openVisit(item,'visited');
     actions.append(visit);
+  }
+  if (item.type === 'ほしいもの' && wishlistPointsEnabled()) {
+    const purchase = element('button',t(item.purchasedOn ? '購入記録を編集' : '買った'));
+    purchase.onclick = () => openVisit(item,'purchased');
+    actions.append(purchase);
   }
   if (item.type === 'ほしいもの' && !item.imageUrl && familyEnabled && productPreviewHosts.has(url?.hostname)) {
     const refresh = element('button',t('商品画像を取得'));
@@ -1651,21 +1685,34 @@ async function commit(next, message) {
 }
 function openVisit(item, status) {
   visitTarget = {item,status,recordId:crypto.randomUUID()};
-  const recording = status === 'visited';
-  $('visitTitle').textContent = recording ? t('行った日を記録') : t('行くに決める');
-  $('visitDateLabel').textContent = recording ? t('行った日') : t('予定日（任意）');
+  const purchasing = status === 'purchased';
+  const recording = status === 'visited' || purchasing;
+  $('visitTitle').textContent = purchasing ? t('買った日を記録') : recording ? t('行った日を記録') : t('行くに決める');
+  $('visitDateLabel').textContent = purchasing ? t('買った日') : recording ? t('行った日') : t('予定日（任意）');
   const date = $('visitDate');
   date.required = recording;
   date.max = recording ? todayInJapan() : '';
   date.min = '';
-  date.value = recording ? item.visitedOn || todayInJapan() : item.date || '';
-  $('resetVisit').hidden = visitStatus(item) === 'candidate';
+  date.value = purchasing ? item.purchasedOn || todayInJapan() : recording ? item.visitedOn || todayInJapan() : item.date || '';
+  $('resetVisit').textContent = purchasing ? t('ほしいものに戻す') : t('候補に戻す');
+  $('resetVisit').hidden = purchasing ? !item.purchasedOn : visitStatus(item) === 'candidate';
   $('visitError').textContent = '';
   $('visitDialog').showModal();
 }
 async function updateVisit(status) {
   const {item,recordId} = visitTarget;
   const date = $('visitDate').value;
+  if (visitTarget.status === 'purchased') {
+    const purchasedOn = status === 'purchased' ? date : '';
+    if (!await commit(entries.map(entry => entry.id===item.id ? {...entry,purchasedOn} : entry),
+      purchasedOn ? '買った日を記録しました' : 'ほしいものに戻しました')) {
+      $('visitError').textContent = t('保存できませんでした。');
+      return;
+    }
+    $('visitDialog').close();
+    if ($('monthlyPlanDialog').open) renderMonthlyPlan();
+    return;
+  }
   const changes = {visitStatus:status};
   if (status === 'planned') changes.date = date;
   if (status === 'visited') changes.visitedOn = date;
@@ -1777,7 +1824,15 @@ function syncTravelField() {
   const wishlist = field('type').value==='ほしいもの';
   $('priceField').hidden = !wishlist;
   field('price').disabled = !wishlist;
+  $('wishlistPointsField').hidden = !wishlist || !wishlistPointsEnabled();
+  field('wishlistPoints').disabled = !wishlist || !wishlistPointsEnabled();
+  updateWishlistEstimate();
 }
+function updateWishlistEstimate() {
+  const points = wishlistBudgetPoints(field('price').valueAsNumber);
+  field('wishlistPoints').placeholder = t('自動') + (points === null ? '' : ' · '+points+'pt');
+}
+field('price').oninput = updateWishlistEstimate;
 field('type').onchange = () => {
   setEditorCategories(groups[field('type').value],'未分類');
   suggestEditorCategory = !editing;
@@ -1808,7 +1863,7 @@ function loadMonthlyPlan(month) {
 function renderMonthlyPlan() {
   const byId = new Map(entries.map(item=>[item.id,item]));
   const visits = entries.filter(item=>item.type==='おでかけ' && visitStatus(item)==='visited' && item.visitedOn?.slice(0,7)===planMonth);
-  const actual = visits.reduce((sum,item)=>sum+pointsFor(item),0);
+  const actual = monthlyActual(planMonth);
   const selected = Object.values(planDraft).flat().filter(Boolean);
   let estimated = 0;
   const rows = planCategories.map(category=>{
@@ -1965,6 +2020,7 @@ function openEditor(item) {
   field('outingPlace').value = item?.outingPlace || '';
   field('travelMinutes').value=item?.travelMinutes ?? '';
   field('price').value=item?.price ?? '';
+  field('wishlistPoints').value=item?.wishlistPointsManual ? item.points : '';
   syncTravelField();
   field('url').dispatchEvent(new Event('input'));
   setEditorStep(Boolean(item));
@@ -2041,6 +2097,12 @@ form.onsubmit = async event => {
   };
   if (!$('cardLanguageFields').hidden) {
     for (const key of ['titleEn','noteJa','noteEn']) item[key] = field(key).value.trim();
+  }
+  if (item.type === 'ほしいもの' && wishlistPointsEnabled()) {
+    const manual = field('wishlistPoints').valueAsNumber;
+    item.wishlistPointsManual = Number.isInteger(manual);
+    item.points = item.wishlistPointsManual ? manual : wishlistBudgetPoints(item.price);
+    item.purchasedOn = editing?.type === 'ほしいもの' ? editing.purchasedOn || '' : '';
   }
   if (item.type === 'おでかけ' && editing?.type === 'おでかけ') {
     item.visitStatus = visitStatus(editing) === 'visited' ? 'visited' : item.date ? 'planned' : visitStatus(editing);
