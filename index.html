@@ -272,6 +272,19 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 [data-trading="purple"] { --rim:#8956b3; --rim-light:#e4c9f7; --ink-tier:#593379; }
 [data-trading="teal"] { --rim:#249984; --rim-light:#a0e4d2; --ink-tier:#125748; }
 [data-trading="green"] { --rim:#75a94b; --rim-light:#d8efb7; --ink-tier:#365c16; }
+#editorCategoryButtons .category-pick[data-trading], #add[data-trading] {
+  border-width:2px;
+  background:linear-gradient(145deg,#fff,var(--rim-light)) padding-box,linear-gradient(135deg,var(--rim-light),var(--rim)) border-box;
+  color:var(--ink-tier);
+}
+#editorCategoryButtons .category-pick { display:flex; align-items:center; justify-content:space-between; gap:.35rem; min-height:56px; padding:.45rem .55rem; text-align:left; }
+#editorCategoryButtons .category-pick[aria-pressed="true"] { outline:2px solid currentColor; outline-offset:-4px; }
+#editorCategoryButtons .category-pick[aria-pressed="true"]::before { content:none; }
+.category-pick-label { min-width:0; overflow-wrap:anywhere; }
+.category-pick[aria-pressed="true"] .category-pick-label::before { content:"✓ " / ""; }
+.pick-points { flex:none; display:grid; place-items:center; min-width:2rem; min-height:2rem; padding:0 .25rem; border:1px solid var(--rim); border-radius:100px; background:#fff; color:var(--ink-tier); font-size:.73rem; font-weight:800; white-space:nowrap; }
+#add { display:flex; align-items:center; justify-content:center; gap:.55rem; border-radius:16px; }
+.add-card-icon { display:grid; place-items:center; width:1.15rem; height:1.35rem; border:1.5px solid currentColor; border-radius:.25rem; box-shadow:2px 2px 0 currentColor; font-weight:800; line-height:1; }
 .trading-photo { position:relative; min-width:0; }
 .trading-category,.trading-points { position:absolute; top:.55rem; z-index:1; pointer-events:none; }
 .trading-category { left:.55rem; padding:.25rem .55rem; border-radius:1rem; color:#fff; background:#222e; font-size:.8rem; }
@@ -433,6 +446,7 @@ const groups = {
   アイディア: ['レシピ','工作','おうち遊び','未分類']
 };
 const pointsCategories = ["海外旅行","国内宿泊","実家泊","日帰り遠出","体験","近場イベント・施設","近場の公園","買い物","カフェ・ごはん","未分類"];
+const tradingTiers = {'海外旅行':['gold',3],'国内宿泊':['blue',2],'実家泊':['orange',2],'日帰り遠出':['purple',1],'体験':['teal',1],'近場イベント・施設':['teal',1],'近場の公園':['green',1]};
 const outingPoints = {"海外旅行":12,"国内宿泊":5,"実家泊":4,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
 function pointsEnabled() { return !family || Boolean(family.supportsOutingPoints); }
 function pointsFor(item) { return item.points ?? outingPoints[item.category] ?? 0; }
@@ -1068,7 +1082,11 @@ function render(shuffleIdea = false) {
   $('activeFilters').hidden = !filters.length;
   $('activeFilterText').textContent = filters.join(' · ');
   $('activeFilterText').title = filters.join(' · ');
-  $('add').textContent = t(category === 'すべて' ? '＋ カードを追加' : '＋ このカテゴリに追加');
+  const addButton = $('add');
+  const addIcon = element('span','+','add-card-icon');
+  addIcon.setAttribute('aria-hidden','true');
+  addButton.replaceChildren(addIcon,element('span',t(category === 'すべて' ? '＋ カードを追加' : '＋ このカテゴリに追加').replace(/^\s*[＋+]\s*/,'')));
+  decorateCategoryPick(addButton,type,category);
   $('tabs').replaceChildren(...Object.keys(groups).map(name => chip(t(name),type===name,() => {
     selectListRoute(routeFor(name));
   })));
@@ -1430,8 +1448,7 @@ function card(item) {
   const url = item.url && urlFrom(item.url);
   const video = url && videoSource(url);
   const article = element('article','',video ? 'card video-card' : 'card');
-  const tiers = {'海外旅行':['gold',3],'国内宿泊':['blue',2],'実家泊':['orange',2],'日帰り遠出':['purple',1],'体験':['teal',1],'近場イベント・施設':['teal',1],'近場の公園':['green',1]};
-  const tier = item.type==='おでかけ' && pointsEnabled() && Object.hasOwn(tiers,item.category) ? tiers[item.category] : null;
+  const tier = item.type==='おでかけ' && pointsEnabled() && Object.hasOwn(tradingTiers,item.category) ? tradingTiers[item.category] : null;
   if (tier) article.dataset.trading = tier[0];
   article.id = 'entry-'+item.id;
   article.tabIndex = -1;
@@ -1698,6 +1715,15 @@ function suggestOutingCategory(url, title, choices) {
   }
   return '未分類';
 }
+function decorateCategoryPick(button,cardType,categoryName) {
+  const tier = cardType === 'おでかけ' && pointsEnabled() && Object.hasOwn(tradingTiers,categoryName) ? tradingTiers[categoryName] : null;
+  if (!tier) {
+    delete button.dataset.trading;
+    return;
+  }
+  button.dataset.trading = tier[0];
+  button.append(element('span',outingPoints[categoryName]+' pt','pick-points'));
+}
 function markEditorCategory() {
   const selected = field('category').value;
   for (const button of $('editorCategoryButtons').children) {
@@ -1709,9 +1735,11 @@ function setEditorCategories(values, selected) {
   if (editing?.type === field('type').value && selected === editing.category && !values.includes(selected)) values = [...values,selected];
   options(select,values,values.includes(selected) ? selected : '未分類');
   $('editorCategoryButtons').replaceChildren(...values.map(value => {
-    const button = element('button',t(value));
+    const button = element('button',null,'category-pick');
     button.type = 'button';
     button.value = value;
+    button.append(element('span',t(value),'category-pick-label'));
+    decorateCategoryPick(button,field('type').value,value);
     button.onclick = () => {
       select.value = value;
       select.dispatchEvent(new Event('change'));
