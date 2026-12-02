@@ -228,7 +228,17 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .link-description { overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
 .social-card-media img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; }
 .social-card-media iframe { display:block; width:100%; height:290px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
-.card-photos img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:.8rem; }
+.photo-carousel { min-width:0; flex-shrink:0; }
+.photo-track { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
+.photo-track::-webkit-scrollbar { display:none; }
+.photo-slide { flex:0 0 100%; min-width:0; scroll-snap-align:start; }
+.photo-slide > button { display:block; width:100%; padding:0; border:0; border-radius:0; }
+.photo-tools { display:flex; justify-content:center; align-items:center; gap:.5rem; padding:.4rem; }
+.photo-tools button { min-width:2.75rem; min-height:2.75rem; }
+.photo-count { min-width:3.2rem; text-align:center; font-variant-numeric:tabular-nums; }
+#photoAlbum { width:min(840px,94vw); max-width:none; }
+#photoAlbum .photo-slide img { display:block; width:100%; height:min(58vh,620px); object-fit:contain; }
+#photoAlbum .photo-slide p { padding:1rem; text-align:center; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -296,6 +306,10 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <p id="error" role="alert"></p>
 <div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary">保存する</button><button type="button" id="deleteCard" class="card-delete" hidden>カードを削除</button></div>
 </form></dialog>
+<dialog id="photoAlbum" aria-labelledby="photoAlbumTitle">
+<div class="row"><h3 id="photoAlbumTitle"></h3><button type="button" id="closePhotoAlbum" autofocus>閉じる</button></div>
+<div id="photoAlbumContent"></div>
+</dialog>
 <dialog id="preferences"><form id="prefsForm" method="dialog"><h3>設定</h3>
 <label>表示言語 <select id="language" aria-label="表示言語 / Language"><option value="ja">日本語</option><option value="en">English</option></select></label>
 <label>アクセント色 <select name="color"><option value="lavender">ラベンダー</option><option value="pink">パウダーピンク</option><option value="blue">ベビーブルー</option><option value="mint">ミント</option></select></label>
@@ -437,6 +451,10 @@ const english = {
   "家族のリストを見るには、この端末で家族スペースに参加してください。": "Join the family space on this device to see your family’s lists.",
   "写真を追加（最大5枚）": "Add photos (up to 5)",
   "写真を見る": "View photos",
+  "アルバムを開く": "Open album",
+  "前の写真": "Previous photo",
+  "次の写真": "Next photo",
+  "写真を表示できませんでした。": "This photo could not be loaded.",
   "写真2のURL": "Photo 2 URL",
   "写真3のURL": "Photo 3 URL",
   "写真4のURL": "Photo 4 URL",
@@ -1052,6 +1070,84 @@ function makeCover(item, className = '') {
   if (photo) show(photo);
   return cover;
 }
+function photoCarousel(item, photos, album = false, className = '') {
+  const wrapper = element('div','','photo-carousel '+className);
+  const track = element('div','','photo-track');
+  let current = 0;
+  const move = index => {
+    current = Math.max(0,Math.min(index,photos.length-1));
+    track.scrollTo({left:current*track.clientWidth});
+    updateControls();
+  };
+  for (const [index,url] of photos.entries()) {
+    const slide = element('div','','photo-slide');
+    if (album) {
+      const img = new Image();
+      img.alt = displayTitle(item)+' ('+(index+1)+' / '+photos.length+')';
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => slide.replaceChildren(element('p',t('写真を表示できませんでした。')));
+      img.src = url;
+      slide.append(img);
+    } else {
+      const open = element('button','');
+      open.type = 'button';
+      open.setAttribute('aria-label',t('アルバムを開く')+' · '+(index+1)+' / '+photos.length);
+      open.append(makeCover({...item,imageUrl:url}));
+      open.onclick = () => openPhotoAlbum(item,photos,index);
+      slide.append(open);
+    }
+    track.append(slide);
+  }
+  const tools = element('div','','photo-tools');
+  const previous = element('button','‹');
+  const next = element('button','›');
+  previous.type = next.type = 'button';
+  previous.setAttribute('aria-label',t('前の写真'));
+  next.setAttribute('aria-label',t('次の写真'));
+  const count = element('span','','photo-count');
+  function updateControls() {
+    count.textContent = (current+1)+' / '+photos.length;
+    previous.disabled = current === 0;
+    next.disabled = current === photos.length-1;
+  }
+  previous.onclick = () => move(current-1);
+  next.onclick = () => move(current+1);
+  track.addEventListener('scroll',() => {
+    if (!track.clientWidth) return;
+    current = Math.max(0,Math.min(photos.length-1,Math.round(track.scrollLeft/track.clientWidth)));
+    updateControls();
+  },{passive:true});
+  wrapper.addEventListener('keydown',event => {
+    if (!['ArrowLeft','ArrowRight'].includes(event.key) || photos.length < 2) return;
+    event.preventDefault();
+    move(current+(event.key==='ArrowRight' ? 1 : -1));
+  });
+  wrapper.append(track);
+  if (photos.length > 1) tools.append(previous,count,next);
+  if (!album) {
+    const open = element('button',t('写真を見る'));
+    open.type = 'button';
+    open.onclick = () => openPhotoAlbum(item,photos,current);
+    tools.append(open);
+  }
+  if (tools.childElementCount) wrapper.append(tools);
+  updateControls();
+  return {wrapper,move};
+}
+function openPhotoAlbum(item,photos,index) {
+  const gallery = photoCarousel(item,photos,true);
+  $('photoAlbumTitle').textContent = displayTitle(item);
+  $('photoAlbumContent').replaceChildren(gallery.wrapper);
+  $('photoAlbum').showModal();
+  gallery.move(index);
+}
+$('closePhotoAlbum').onclick = () => $('photoAlbum').close();
+$('photoAlbum').addEventListener('close',() => $('photoAlbumContent').replaceChildren());
+function cardPhotos(item,className = '') {
+  const photos = [item.imageUrl,...(item.extraImageUrls || [])].filter(Boolean);
+  return photos.length > 1 ? photoCarousel(item,photos,false,className).wrapper : makeCover(item,className);
+}
 function postEmbed(url) {
   if (!url) return '';
   const thread = threadsPost(url);
@@ -1227,7 +1323,7 @@ function card(item) {
       media.append(frame);
       inside.append(media);
     } else {
-      inside.append(makeCover(item,'social-card-media'));
+      inside.append(cardPhotos(item,'social-card-media'));
     }
     inside.append(heading,cardNotes,tags,actions);
     article.append(inside);
@@ -1236,25 +1332,7 @@ function card(item) {
     inside.append(cardNotes);
     if (!note && item.description) inside.append(element('p',item.description,'muted link-description'));
     inside.append(tags,actions);
-    article.append(makeCover(item),inside);
-  }
-  if (item.extraImageUrls?.length) {
-    const gallery = element('details','');
-    const urls = [item.imageUrl,...item.extraImageUrls].filter(Boolean);
-    gallery.append(element('summary',t('写真を見る')+' ('+urls.length+')'));
-    const photos = element('div','','grid card-photos');
-    gallery.append(photos);
-    gallery.addEventListener('toggle',() => {
-      if (!gallery.open || photos.childElementCount) return;
-      for (const url of urls) {
-        const image = element('img','');
-        image.alt = displayTitle(item);
-        image.loading = 'lazy';
-        image.src = url;
-        photos.append(image);
-      }
-    });
-    inside.append(gallery);
+    article.append(cardPhotos(item),inside);
   }
   article.append(footer);
   return article;
@@ -1755,7 +1833,7 @@ $('copyInvite').onclick = async () => {
   catch { input.focus(); input.select(); }
 };
 async function refreshFamily() {
-  if (familyBusy || document.visibilityState==='hidden' || $('editor').open || $('visitDialog').open || $('pastDialog').open) return;
+  if (familyBusy || document.visibilityState==='hidden' || $('editor').open || $('visitDialog').open || $('pastDialog').open || $('photoAlbum').open) return;
   familyBusy=true;
   try {
     const snapshot=await requestFamily('/api/state');
