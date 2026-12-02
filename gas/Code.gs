@@ -83,7 +83,7 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,supportsOutingPoints:true,supportsMonthlyPlans:true,supportsWishlistPoints:true,
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,supportsOutingPoints:true,supportsMonthlyPlans:true,supportsWishlistPoints:true,supportsOutingEndDates:true,
     plans:Object.fromEntries(records.filter(record=>record.data.kind==='monthPlan').map(record=>[record.data.month,record.data.plan])),
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
@@ -238,6 +238,7 @@ function cleanCard_(item, prior) {
     id:item.id,title:item.title.trim().slice(0,120),url:cleanUrl_(item.url,true),type:item.type,category:item.category,
     labels:Array.isArray(item.labels)?item.labels.filter(x=>typeof x==='string').slice(0,20).map(x=>x.slice(0,60)):[],
     price,purchasedOn,wishlistPointsManual:wishlist ? manualPoints !== null : undefined,
+    endsOn:item.type==='おでかけ' ? calendarDay_(item.endsOn === undefined ? prior?.endsOn : item.endsOn) : undefined,
     date:cleanDate_(item.date),added:prior?.added||new Date().toISOString(),
     imageUrl:cleanUrl_(item.imageUrl,true,true),
     extraImageUrls:Array.isArray(item.extraImageUrls) ? item.extraImageUrls.slice(0,4).map(url=>cleanUrl_(url,true,true)).filter(Boolean) : prior?.extraImageUrls || [],
@@ -457,5 +458,40 @@ function applyWishlistPointsMigration() {
     }
     SpreadsheetApp.flush();
     console.log(JSON.stringify({migrated,labelsRemoved}));
+  } finally { lock.releaseLock(); }
+}
+
+function calendarDay_(value) {
+  const day = cleanDate_(value);
+  const parsed = new Date(day+'T00:00:00Z');
+  return day && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10)===day ? day : '';
+}
+function applyOutingEndDatesMigration() {
+  const dates = [
+    [/チームラボ.*浜離宮|teamlab.*hama/i,'2026-12-24'],
+    [/ヨルノヨ|yorunoyo/i,'2026-12-30'],
+    [/midtown\s+christmas\s+2026/i,'2026-12-25'],
+    [/さがみ湖.*イルミリオン|sagamiko.*illum/i,'2027-05-09'],
+    [/東京メガイルミ|tokyo mega illumi/i,'2027-01-10']
+  ];
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = sheet_();
+    const records = readRecords_(sheet);
+    const matched = new Set();
+    let migrated = 0;
+    for (const record of records) {
+      const {kind,item} = record.data;
+      if (kind !== 'card' || item.type !== 'おでかけ') continue;
+      const match = dates.find(([pattern]) => pattern.test(item.title || '') || pattern.test(item.titleEn || ''));
+      if (!match) continue;
+      matched.add(match[1]);
+      if (item.endsOn) continue;
+      write_(sheet,records,{...record.data,item:{...item,endsOn:match[1],version:(item.version || 0)+1}},record);
+      migrated++;
+    }
+    SpreadsheetApp.flush();
+    console.log(JSON.stringify({migrated,matched:matched.size}));
   } finally { lock.releaseLock(); }
 }
