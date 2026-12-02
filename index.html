@@ -127,6 +127,7 @@ dialog[open] { animation: dialog-enter .2s ease-out; }
 }
 .card[data-highlight] { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 [hidden] { display: none !important; }
+.family-placeholder { min-height:9rem; border-radius:1.25rem; background:linear-gradient(130deg,#f1ebfa,#e6e9f8); }
 .bar h1 { display:flex; align-items:center; gap:8px; }
 .app-icon { width:36px; height:36px; flex:none; }
 main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
@@ -221,7 +222,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <button class="primary add-link" id="add">＋ リンク追加</button>
 <div class="save-toast" id="saveToast" role="status" aria-atomic="true"></div>
 <main id="main">
-<section class="home-panel" aria-labelledby="homeTitle">
+<section class="home-panel" id="homePanel" aria-labelledby="homeTitle" hidden>
 <div class="home-heading"><h2 id="homeTitle">こんど、どうする？</h2><button id="shuffleHome">入れ替え</button></div>
 <p class="muted" id="englishIntro" lang="en" hidden>Save places to go, things to buy, and ideas to try. Pick what’s next together.</p>
 <p class="muted" id="homeHint"></p>
@@ -233,7 +234,9 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 </div>
 </section>
 <nav class="row" id="tabs" aria-label="リスト"></nav>
-<h2 id="heading"></h2>
+<div class="row"><h2 id="heading"></h2><button id="backHome" hidden>ホーム</button><button id="shareList">このリストを共有</button></div>
+<section id="familyLoad" hidden><p role="status" id="familyLoadText"></p><button id="retryFamilyLoad" hidden>再読み込み</button>
+<div id="familySkeleton" class="grid" aria-hidden="true"><div class="family-placeholder"></div><div class="family-placeholder"></div></div></section>
 <p id="budgetTotal" role="status" hidden></p>
 <details id="listFilters">
 <summary id="listFiltersTitle">絞り込み・並び替え</summary>
@@ -407,6 +410,12 @@ const english = {
   "英語メモ（任意）": "English note (optional)",
   "日本語も見る": "Show Japanese",
   "英語も見る": "Show English",
+  "ホーム": "Home",
+  "このリストを共有": "Share this list",
+  "家族のリストを読み込んでいます…": "Loading your family’s lists…",
+  "再読み込み": "Try again",
+  "このリンクは家族スペースに参加済みの端末で開けます。": "Open this link on a device that has joined the family space.",
+  "家族のリストを見るには、この端末で家族スペースに参加してください。": "Join the family space on this device to see your family’s lists.",
   "写真のURL（任意）": "Photo URL (optional)",
   "写真には https の画像URLを入力してください。": "Enter an HTTPS image URL for the photo.",
   "家から": "From home",
@@ -580,7 +589,35 @@ const GAS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyzRXUAMfp5kLxefHI
 const familyEnabled = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(GAS_ENDPOINT);
 const familySessionKey = 'kondo-gas-session:' + GAS_ENDPOINT;
 const themes = saved.themes || {};
-let type = 'おでかけ';
+const listRoutes = {outings:'おでかけ',wishlist:'ほしいもの',ideas:'アイディア'};
+const routeFor = name => Object.keys(listRoutes).find(key => listRoutes[key] === name);
+function readListRoute() {
+  const key = new URL(location.href).searchParams.get('list');
+  return Object.hasOwn(listRoutes,key) ? key : null;
+}
+let listRoute = readListRoute();
+let type = listRoutes[listRoute] || 'おでかけ';
+let familyLoad = '';
+function selectListRoute(key, push = true) {
+  if (push) {
+    const url = new URL(location.href);
+    if (key) url.searchParams.set('list',key);
+    else {
+      url.searchParams.delete('list');
+      url.searchParams.delete('space');
+    }
+    if (url.href !== location.href) history.pushState(history.state,'',url.href);
+  }
+  listRoute = key;
+  type = listRoutes[key] || 'おでかけ';
+  category = 'すべて';
+  visitFilter = 'all';
+  selectedLabels.clear();
+  $('listFilters').open = false;
+  render(type === 'アイディア');
+}
+$('backHome').onclick = () => selectListRoute(null);
+window.addEventListener('popstate',() => selectListRoute(readListRoute(),false));
 let category = 'すべて';
 const selectedLabels = new Set();
 let visitFilter = 'all';
@@ -794,7 +831,10 @@ $('clearFilters').onclick = () => {
   $('listFiltersTitle').focus();
 };
 function render(shuffleIdea = false) {
-  renderHome();
+  const waiting = Boolean(familyLoad || (listRoute && familyEnabled && !family && new URL(location.href).searchParams.get('space') === 'family'));
+  $('homePanel').hidden = Boolean(listRoute || familyLoad);
+  $('backHome').hidden = !listRoute;
+  if (!$('homePanel').hidden) renderHome();
   $('heading').textContent = category === 'すべて' ? t(type) : t(type)+' › '+t(category);
   const filters = [
     category === 'すべて' ? '' : t(category),
@@ -808,10 +848,25 @@ function render(shuffleIdea = false) {
   $('activeFilterText').title = filters.join(' · ');
   $('add').textContent = t(category === 'すべて' ? '＋ リンク追加' : '＋ このカテゴリに追加');
   $('tabs').replaceChildren(...Object.keys(groups).map(name => chip(t(name),type===name,() => {
-    type=name; category='すべて'; visitFilter='all'; selectedLabels.clear();
-    $('listFilters').open=false;
-    render(name==='アイディア');
+    selectListRoute(routeFor(name));
   })));
+  $('familyLoad').hidden = !waiting;
+  $('familyLoadText').textContent = waiting ? t(familyLoad === 'loading'
+    ? '家族のリストを読み込んでいます…'
+    : familyLoad === 'error' ? '接続できませんでした。時間をおいて再度お試しください。'
+    : '家族のリストを見るには、この端末で家族スペースに参加してください。') : '';
+  $('familySkeleton').hidden = familyLoad !== 'loading';
+  $('retryFamilyLoad').hidden = familyLoad !== 'error';
+  $('listFilters').hidden = waiting;
+  $('cards').hidden = waiting;
+  $('add').disabled = waiting;
+  if (waiting) {
+    $('activeFilters').hidden = true;
+    $('budgetTotal').hidden = true;
+    $('ideaPick').hidden = true;
+    $('cards').replaceChildren();
+    return;
+  }
   $('categories').replaceChildren(...['すべて',...groups[type]].map(name => chip(t(name),category===name,() => {
     category=name; selectedLabels.clear(); render();
   })));
@@ -1475,17 +1530,21 @@ function readSharedCard(hash) {
     return {...item,url:url.href,title:item.title.slice(0,120),labels};
   } catch { return null; }
 }
-function showShare(item) {
+function showShare(item, list = false) {
   const page = pageLink(location.href);
+  if (list && page) {
+    page.searchParams.set('list',routeFor(type));
+    if (family) page.searchParams.set('space','family');
+  }
   const cardLink = item && shareCardLink(page,item);
   const labels = item?.labels.slice(0,12).map(label => label.slice(0,40)).join('・');
   const message = item
     ? [t('こんど')+'｜'+item.title, t(item.type)+' › '+t(item.category), labels, cardLink || item.url].filter(Boolean).join('\n')
-    : page ? t('「こんど」を開く')+'\n'+page.href : '';
-  $('shareHeading').textContent = item ? t('カードを共有') : t('ページを共有');
+    : page ? (list ? t('こんど')+'｜'+t(type) : t('「こんど」を開く'))+'\n'+page.href : '';
+  $('shareHeading').textContent = item ? t('カードを共有') : t(list ? 'このリストを共有' : 'ページを共有');
   $('shareHint').textContent = item
     ? (cardLink ? t('受け取った人は「こんど」でこのカードを保存できます。') : t('カード名と元の投稿リンクを送ります。'))
-    : (page ? t('家族への招待は、オーナーの「家族スペース」から送れます。') : t('Webで公開すると、このページのリンクを送れます。'));
+    : (page ? t(list && family ? 'このリンクは家族スペースに参加済みの端末で開けます。' : '家族への招待は、オーナーの「家族スペース」から送れます。') : t('Webで公開すると、このページのリンクを送れます。'));
   $('shareText').value = message;
   $('shareText').hidden = !message;
   $('shareText').labels[0].hidden = !message;
@@ -1496,7 +1555,8 @@ function showShare(item) {
   $('shareStatus').textContent = '';
   $('shareDialog').showModal();
 }
-$('sharePage').onclick = () => showShare();
+$('sharePage').onclick = () => showShare(null,Boolean(listRoute));
+$('shareList').onclick = () => showShare(null,true);
 $('closeShare').onclick = () => $('shareDialog').close();
 $('copyShare').onclick = async () => {
   try {
@@ -1612,7 +1672,7 @@ $('joinFamily').onclick = () => familyDialogAction(async () => {
   if (supportsMemberNames && !name) { $('familyNotice').textContent=t('ニックネームを入力してください。'); $('joinName').focus(); return; }
   acceptFamily(await requestFamily('/api/join',{code:location.hash.slice(8),name}));
   $('joinName').value='';
-  history.replaceState(null,'',location.pathname);
+  history.replaceState(null,'',location.pathname + location.search);
   $('familyDialog').close();
 });
 $('makeInvite').onclick = () => familyDialogAction(async () => {
@@ -1702,20 +1762,27 @@ $('installApp').onclick=async()=>{
 };
 shuffleHome(); applyLanguage(); setTheme();
 $('installBanner').hidden=isInstalled();
-if (familyEnabled) {
-  $('add').disabled=true;
-  requestFamily('/api/state').then(snapshot => {
-    acceptFamily(snapshot);
-    if (!snapshot.memberId) render();
-    $('add').disabled=false;
-    $('familyButton').hidden=false;
+async function startFamily() {
+  familyLoad = 'loading';
+  render();
+  try {
+    const snapshot = await requestFamily('/api/state');
+    familyLoad = '';
+    if (snapshot.memberId) acceptFamily(snapshot);
+    else render();
+    $('familyButton').hidden = false;
     if (location.hash.startsWith('#family=')) showFamilyDialog();
-    else openIncomingLink();
+    else if (!$('add').disabled) openIncomingLink();
     setInterval(refreshFamily,15000);
     document.addEventListener('visibilitychange',refreshFamily);
-  }).catch(() => {
-    $('status').textContent=t('接続できませんでした。時間をおいて再度お試しください。');
-  });
+  } catch {
+    familyLoad = 'error';
+    render();
+  }
+}
+$('retryFamilyLoad').onclick = startFamily;
+if (familyEnabled) {
+  startFamily();
 } else {
   render();
   if (location.hash.startsWith('#family=')) $('status').textContent=t('家族共有の接続先が設定されていません。');
