@@ -319,15 +319,18 @@ const groups = {
   アイディア: ['レシピ','工作','おうち遊び','未分類']
 };
 const baseOutingCategories = [...groups['おでかけ']];
-function setOutingCategories(expanded) {
+function setOutingCategories(expanded, artActivity) {
   const categories = [...baseOutingCategories];
   if (expanded) categories.splice(categories.indexOf('公園')+1,0,'プレイグラウンド','室内施設');
+  if (artActivity) categories.splice(categories.indexOf('イベント'),0,'美術館','アクティビティ');
   groups['おでかけ'] = categories;
 }
-setOutingCategories(true);
+setOutingCategories(true,true);
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
+  '美術館':'Art museums',
+  'アクティビティ':'Activities',
   '保存中…':'Saving…',
   '登録しました':'Added to your list',
   '商品画像を取得':'Fetch product image',
@@ -1169,6 +1172,8 @@ function options(select, values, current) {
 }
 let suggestEditorCategory = false;
 const outingCategoryRules = [
+  ['美術館', /美術館|彫刻の森|art[\s-]*museum|art[\s-]*gallery/iu],
+  ['アクティビティ', /体験工房|ジップライン|ワークショップ|zip[\s-]*line|workshop/iu],
   ['室内施設', /屋内|室内|室内遊び場|indoor|キッズパーク/iu],
   ['プレイグラウンド', /プレイグラウンド|遊び場|遊具|アスレチック|playground/iu],
   ['旅行', /ホテル|旅館|温泉|宿泊|hotel|ryokan|onsen|jalan\.net/iu],
@@ -1507,7 +1512,7 @@ function acceptFamily(snapshot) {
   supportsMemberNames = Boolean(snapshot.supportsMemberNames);
   if (!snapshot.memberId) return;
   family = snapshot;
-  setOutingCategories(Boolean(snapshot.supportsExpandedOutingCategories));
+  setOutingCategories(Boolean(snapshot.supportsExpandedOutingCategories),Boolean(snapshot.supportsArtActivityCategories));
   entries = snapshot.entries;
   $('person').parentElement.hidden = true;
   render();
