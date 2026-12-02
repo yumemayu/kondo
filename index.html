@@ -263,6 +263,9 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .card > .actions > a { display:inline-flex; align-items:center; }
 .card .card-footer { gap:2px; padding:0; margin:0 0 0 auto; border:0; }
 .card .photo-tools { padding:0 .25rem; }
+.home-card-actions { margin-top:.5rem; gap:.4rem; }
+.home-links .home-card-actions button { width:auto; min-height:44px; margin:0; padding:.4rem .75rem; text-align:center; }
+.home-vote[aria-pressed="true"] { color:#84234d; background:#ffe1ed; border-color:currentColor; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -898,10 +901,17 @@ function renderHome() {
   }
   button.onclick = () => showHomeCard(item);
   hero.append(button);
-  if (feature?.kind === 'favorite') {
-    const decide = element('button',t('行くに決める'),'primary home-decision');
-    decide.onclick = () => openVisit(item,'planned');
-    hero.append(decide);
+  if (item.type === 'おでかけ') {
+    const actions = element('div','','row home-card-actions');
+    const vote = wantVoteButton(item);
+    vote.classList.add('home-vote');
+    actions.append(vote);
+    if (feature?.kind === 'favorite') {
+      const decide = element('button',t('行くに決める'),'primary home-decision');
+      decide.onclick = () => openVisit(item,'planned');
+      actions.append(decide);
+    }
+    hero.append(actions);
   }
   homeLinks.append(hero);
 }
@@ -1308,6 +1318,19 @@ function cardIcon(label, path) {
   button.append(icon);
   return button;
 }
+function wantVoteButton(item, person = family?.memberId || $('person').value) {
+  return chip('♡ '+t(voteWords[item.type])+' '+item.votes.length,item.votes.includes(person),() => {
+    if (family) {
+      familyMutation('/api/vote',{id:item.id,vote:!item.votes.includes(person)},'投票を更新しました');
+      return;
+    }
+    const votes = item.votes.includes(person) ? item.votes.filter(vote => vote!==person) : [...item.votes,person];
+    const lastWantedAt = item.type === 'おでかけ' && !item.votes.includes(person) ? new Date().toISOString() : item.lastWantedAt;
+    const wantComments = {...item.wantComments};
+    if (!votes.includes(person)) delete wantComments[person];
+    commit(entries.map(entry => entry.id===item.id ? {...entry,votes,lastWantedAt,wantComments} : entry),t('投票を更新しました'));
+  });
+}
 function card(item) {
   const url = item.url && urlFrom(item.url);
   const video = url && videoSource(url);
@@ -1340,17 +1363,7 @@ function card(item) {
   tags.append(...item.labels.map(label => element('span',displayLabel(item,label),'tag')));
   const actions = element('div','','actions');
   const person = family?.memberId || $('person').value;
-  actions.append(chip('♡ '+t(voteWords[item.type])+' '+item.votes.length,item.votes.includes(person),() => {
-    if (family) {
-      familyMutation('/api/vote',{id:item.id,vote:!item.votes.includes(person)},'投票を更新しました');
-      return;
-    }
-    const votes = item.votes.includes(person) ? item.votes.filter(vote => vote!==person) : [...item.votes,person];
-    const lastWantedAt = item.type === 'おでかけ' && !item.votes.includes(person) ? new Date().toISOString() : item.lastWantedAt;
-    const wantComments = {...item.wantComments};
-    if (!votes.includes(person)) delete wantComments[person];
-    commit(entries.map(entry => entry.id===item.id ? {...entry,votes,lastWantedAt,wantComments} : entry),t('投票を更新しました'));
-  }));
+  actions.append(wantVoteButton(item,person));
   if (state === 'candidate' && item.votes.includes(person) && (!family || family.supportsWantComments)) {
     const comment = element('button',t(item.wantComments?.[person] ? 'ひとことを編集' : 'ひとことを書く'));
     comment.onclick = () => openWantComment(item,person);
