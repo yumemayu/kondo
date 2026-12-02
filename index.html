@@ -371,6 +371,8 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label id="setupField">初回セットアップコード <input id="setupCode" type="password" autocomplete="off"></label>
 <div class="row"><button id="createFamily">家族スペースを作る</button><button id="joinFamily" hidden>招待を承認する</button><button id="makeInvite" hidden>家族を招待する</button><button id="closeFamily">閉じる</button></div>
 <label id="inviteResult" hidden>招待リンク <input id="inviteLink" readonly><button id="copyInvite">コピー</button><a id="lineInvite" target="_blank" rel="noopener noreferrer">LINEで送る</a></label>
+<div class="row"><button id="makeTransfer" hidden>Safariに引き継ぐ</button><button id="acceptTransfer" hidden>このブラウザに引き継ぐ</button></div>
+<label id="transferResult" hidden>引き継ぎリンク <input id="transferLink" readonly><button id="copyTransfer">コピー</button></label>
 <p id="familyNotice" role="status"></p>
 </dialog>
 <dialog id="pastDialog" aria-labelledby="pastTitle"><form id="pastForm">
@@ -503,6 +505,14 @@ const english = {
   "家族スペースの参加人数が上限に達しています。": "This family space has reached its member limit.",
   "参加情報を保存できません。このリンクをSafariで開いてください。": "Membership could not be saved. Open this link in Safari.",
   "家族スペースへの接続に時間がかかっています。もう一度お試しください。": "The family space took too long to respond. Please try again.",
+  "Safariに引き継ぐ": "Move to Safari",
+  "引き継ぎリンク": "Transfer link",
+  "このブラウザに引き継ぐ": "Move to this browser",
+  "引き継ぐと元のブラウザからは参加できなくなります。": "Your previous browser will be signed out.",
+  "リンクをSafariに貼り付けてください。10分以内に1回だけ使えます。": "Paste this link into Safari. It works once within 10 minutes.",
+  "引き継ぎリンクの期限が切れたか、使用済みです。": "This transfer link has expired or already been used.",
+  "このブラウザはすでに家族スペースに参加しています。": "This browser has already joined the family space.",
+  "同じメンバーとして引き継ぎました。": "Your membership has been moved.",
   "写真のURL（任意）": "Photo URL (optional)",
   "写真には https の画像URLを入力してください。": "Enter an HTTPS image URL for the photo.",
   "家から": "From home",
@@ -1971,8 +1981,13 @@ async function familyMutation(path,data,message) {
 }
 function showFamilyDialog() {
   const invite = location.hash.startsWith('#family=') ? location.hash.slice(8) : '';
-  $('createFamily').hidden = Boolean(family || invite);
-  $('setupField').hidden = Boolean(family || invite);
+  const transfer = location.hash.startsWith('#transfer=');
+  $('makeTransfer').hidden = !family?.supportsMemberTransfer || transfer;
+  $('acceptTransfer').hidden = !transfer || Boolean(family);
+  $('transferResult').hidden = true;
+  $('transferLink').value = '';
+  $('createFamily').hidden = Boolean(family || invite || transfer);
+  $('setupField').hidden = Boolean(family || invite || transfer);
   $('joinFamily').hidden = Boolean(family || !invite);
   $('joinNameField').hidden = Boolean(family || !invite || !supportsMemberNames);
   const names = family?.memberNames || [];
@@ -1985,9 +2000,14 @@ function showFamilyDialog() {
   $('familyHint').textContent = t(family ? (family.owner ? 'オーナーとして参加中' : '家族メンバーとして参加中') : invite
     ? '招待を承認すると、このブラウザから家族のカードに投票できます。'
     : '空の家族スペースを作成します。個人のカードはこのブラウザに残ります。');
+  if (transfer) $('familyHint').textContent = t(family
+    ? 'このブラウザはすでに家族スペースに参加しています。'
+    : '引き継ぐと元のブラウザからは参加できなくなります。');
   if (!$('familyDialog').open) $('familyDialog').showModal();
 }
 function familyErrorMessage(error) {
+  if (error.message === 'invalid_transfer') return '引き継ぎリンクの期限が切れたか、使用済みです。';
+  if (error.message === 'transfer_target_joined') return 'このブラウザはすでに家族スペースに参加しています。';
   const messages = {"invalid_invite":"招待が無効か、期限が切れています。","invalid_setup":"セットアップコードを確認してください。","invalid_name":"ニックネームを30文字以内で入力してください。","member_limit":"家族スペースの参加人数が上限に達しています。","family_storage":"参加情報を保存できません。このリンクをSafariで開いてください。","family_timeout":"家族スペースへの接続に時間がかかっています。もう一度お試しください。"};
   return Object.hasOwn(messages,error.message) ? messages[error.message] : '接続できませんでした。時間をおいて再度お試しください。';
 }
@@ -2014,6 +2034,23 @@ $('joinFamily').onclick = () => familyDialogAction(async () => {
   history.replaceState(null,'',location.pathname + location.search);
   $('familyDialog').close();
 });
+$('makeTransfer').onclick = () => familyDialogAction(async () => {
+  const {code} = await requestFamily('/api/makeTransfer');
+  $('transferLink').value = location.origin + location.pathname + '#transfer=' + code;
+  $('transferResult').hidden = false;
+  $('familyNotice').textContent = t('リンクをSafariに貼り付けてください。10分以内に1回だけ使えます。');
+});
+$('copyTransfer').onclick = async () => {
+  const input = $('transferLink');
+  try { await navigator.clipboard.writeText(input.value); $('familyNotice').textContent=t('コピーしました。'); }
+  catch { input.focus(); input.select(); }
+};
+$('acceptTransfer').onclick = () => familyDialogAction(async () => {
+  acceptFamily(await requestFamily('/api/acceptTransfer',{code:location.hash.slice('#transfer='.length)}));
+  history.replaceState(null,'',location.pathname + location.search);
+  $('familyDialog').close();
+  $('status').textContent = t('同じメンバーとして引き継ぎました。');
+});
 $('makeInvite').onclick = () => familyDialogAction(async () => {
   const {code} = await requestFamily('/api/invite',{});
   const link = location.origin + location.pathname + '#family=' + code;
@@ -2032,7 +2069,13 @@ async function refreshFamily() {
   familyBusy=true;
   try {
     const snapshot=await requestFamily('/api/state');
-    if (JSON.stringify(snapshot)!==JSON.stringify(family)) acceptFamily(snapshot);
+    if (!snapshot.memberId && family) {
+      family = null;
+      entries = personalEntries();
+      $('person').parentElement.hidden = false;
+      if ($('familyDialog').open) showFamilyDialog();
+      render();
+    } else if (JSON.stringify(snapshot)!==JSON.stringify(family)) acceptFamily(snapshot);
   } catch {} finally { familyBusy=false; }
 }
 function openIncomingLink() {
@@ -2111,7 +2154,7 @@ async function startFamily() {
     if (!snapshot.memberId) render();
     if (snapshot.memberId) animateListArrival();
     $('familyButton').hidden = false;
-    if (location.hash.startsWith('#family=')) showFamilyDialog();
+    if (/^#(?:family|transfer)=/.test(location.hash)) showFamilyDialog();
     else if (!$('add').disabled) openIncomingLink();
     setInterval(refreshFamily,15000);
     document.addEventListener('visibilitychange',refreshFamily);
