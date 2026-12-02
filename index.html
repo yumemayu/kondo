@@ -127,7 +127,24 @@ dialog[open] { animation: dialog-enter .2s ease-out; }
 }
 .card[data-highlight] { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 [hidden] { display: none !important; }
-.family-placeholder { min-height:9rem; border-radius:1.25rem; background:linear-gradient(130deg,#f1ebfa,#e6e9f8); }
+#familyLoad { padding:1.2rem 0; }
+#familyLoad[data-loading] { text-align:center; }
+.loading-deck { position:relative; width:5rem; height:4rem; margin:0 auto .6rem; }
+.loading-deck span { position:absolute; display:grid; place-items:center; inset:.35rem .65rem; border:1px solid #e3d7f1; border-radius:.8rem; box-shadow:0 .25rem .5rem #4833601c; }
+.loading-deck span:first-child { background:#e3daf5; transform:rotate(-13deg) translateX(-.45rem); animation:deck-back 1.55s ease-in-out infinite; }
+.loading-deck span:last-child { background:#fff6fb; color:#9e4970; font-size:1.7rem; transform:rotate(9deg) translateX(.35rem); animation:deck-front 1.55s ease-in-out infinite; }
+.family-placeholder { min-height:9rem; border-radius:1.25rem; background:linear-gradient(110deg,#f1ebfa 24%,#faf6fc 48%,#e6e9f8 76%); background-size:220% 100%; animation:loading-glow 2.2s ease-in-out infinite; }
+.family-placeholder:nth-child(2) { animation-delay:.18s; }
+#tabs button,.add-link { transition:transform .16s ease-out; }
+#tabs button:active,.add-link:active { transform:scale(.96); }
+@keyframes deck-back { 50% { transform:rotate(-19deg) translate(-.7rem,-.35rem); } }
+@keyframes deck-front { 50% { transform:rotate(15deg) translate(.65rem,-.55rem); } }
+@keyframes loading-glow { to { background-position:100% 0; } }
+@media (prefers-reduced-motion:reduce) {
+  .loading-deck span,.family-placeholder { animation:none !important; }
+  #tabs button,.add-link { transition:none; }
+  #tabs button:active,.add-link:active { transform:none; }
+}
 .bar h1 { display:flex; align-items:center; gap:8px; }
 .app-icon { width:36px; height:36px; flex:none; }
 main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
@@ -235,7 +252,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 </section>
 <nav class="row" id="tabs" aria-label="リスト"></nav>
 <div class="row"><h2 id="heading"></h2><button id="backHome" hidden>ホーム</button><button id="shareList">このリストを共有</button></div>
-<section id="familyLoad" hidden><p role="status" id="familyLoadText"></p><button id="retryFamilyLoad" hidden>再読み込み</button>
+<section id="familyLoad" hidden><div class="loading-deck" id="loadingDeck" aria-hidden="true" hidden><span></span><span>♡</span></div><p role="status" id="familyLoadText"></p><button id="retryFamilyLoad" hidden>再読み込み</button>
 <div id="familySkeleton" class="grid" aria-hidden="true"><div class="family-placeholder"></div><div class="family-placeholder"></div></div></section>
 <p id="budgetTotal" role="status" hidden></p>
 <details id="listFilters">
@@ -615,6 +632,16 @@ function selectListRoute(key, push = true) {
   selectedLabels.clear();
   $('listFilters').open = false;
   render(type === 'アイディア');
+  animateListArrival();
+}
+function animateListArrival() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const id of ['heading','ideaPick','cards']) {
+    const node = $(id);
+    if (node.hidden) continue;
+    node.getAnimations().forEach(animation => animation.cancel());
+    node.animate([{opacity:.5,transform:'translateY(.4rem)'},{opacity:1,transform:'translateY(0)'}],{duration:240,easing:'ease-out'});
+  }
 }
 $('backHome').onclick = () => selectListRoute(null);
 window.addEventListener('popstate',() => selectListRoute(readListRoute(),false));
@@ -855,6 +882,8 @@ function render(shuffleIdea = false) {
     ? '家族のリストを読み込んでいます…'
     : familyLoad === 'error' ? '接続できませんでした。時間をおいて再度お試しください。'
     : '家族のリストを見るには、この端末で家族スペースに参加してください。') : '';
+  $('familyLoad').toggleAttribute('data-loading',familyLoad === 'loading');
+  $('loadingDeck').hidden = familyLoad !== 'loading';
   $('familySkeleton').hidden = familyLoad !== 'loading';
   $('retryFamilyLoad').hidden = familyLoad !== 'error';
   $('listFilters').hidden = waiting;
@@ -1770,6 +1799,7 @@ async function startFamily() {
     familyLoad = '';
     if (snapshot.memberId) acceptFamily(snapshot);
     else render();
+    if (snapshot.memberId) animateListArrival();
     $('familyButton').hidden = false;
     if (location.hash.startsWith('#family=')) showFamilyDialog();
     else if (!$('add').disabled) openIncomingLink();
