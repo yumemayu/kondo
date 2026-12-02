@@ -145,7 +145,7 @@ function dispatch_(input, sheet) {
     const votes=new Set(prior.votes);
     if (input.vote) votes.add(member.id);
     else votes.delete(member.id);
-    if (votes.size!==prior.votes.length) write_(sheet,records,{kind:'card',item:{...prior,votes:[...votes]}},record);
+    if (votes.size!==prior.votes.length) write_(sheet,records,{kind:'card',item:{...prior,votes:[...votes],lastWantedAt:input.vote && prior.type==='おでかけ' ? new Date().toISOString() : prior.lastWantedAt}},record);
   } else {
     if ((prior?.version??null)!==(input.item.version??null)) fail_('card_changed');
     if (!prior && records.filter(record=>record.data.kind==='card').length>=500) fail_('card_limit');
@@ -179,6 +179,7 @@ function cleanCard_(item, prior) {
     outingPlace:item.type==='おでかけ' ? cardText_(item.outingPlace,prior?.outingPlace,120) : '',
     travelMinutes:Number.isInteger(item.travelMinutes)&&item.travelMinutes>=0&&item.travelMinutes<=100000?item.travelMinutes:null,
     visitStatus:['candidate','planned','visited'].includes(item.visitStatus)?item.visitStatus:undefined,
+    lastWantedAt:prior?.lastWantedAt,
     visitedOn:cleanDate_(item.visitedOn),version:(prior?.version||0)+1,votes:prior?.votes||[]
   };
 }
