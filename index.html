@@ -249,6 +249,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .editor-heading .card-delete { min-height:44px; }
 .visit-date { display:flex; flex-wrap:wrap; align-items:baseline; gap:.35rem .6rem; margin:0 0 .65rem; padding:.55rem .75rem; background:#f1e8fb; color:#4b3267; border-radius:.7rem; }
 .visit-date time { font-size:clamp(1.25rem,4.8vw,1.65rem); font-weight:800; line-height:1.25; }
+.outing-place { margin:.35rem 0 .65rem; font-weight:650; overflow-wrap:anywhere; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -311,6 +312,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label>ラベル（任意・読点またはカンマ区切り） <input name="labels" placeholder="プール付き、温泉"></label>
 <label>予定日（任意） <input name="date" type="date"></label>
 <label id="priceField" hidden>金額（円・任意） <input name="price" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
+<label id="outingPlaceField" hidden>場所（任意） <input name="outingPlace" maxlength="120" placeholder="文京区、箱根、上野駅"></label>
 <label id="travelField">家から何分？（任意） <input name="travelMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="30"></label>
 </details>
 <p id="error" role="alert"></p>
@@ -469,6 +471,8 @@ const english = {
   "写真3のURL": "Photo 3 URL",
   "写真4のURL": "Photo 4 URL",
   "写真5のURL": "Photo 5 URL",
+  "場所（任意）": "Location (optional)",
+  "文京区、箱根、上野駅": "Bunkyo, Hakone, Ueno Station",
   "写真のURL（任意）": "Photo URL (optional)",
   "写真には https の画像URLを入力してください。": "Enter an HTTPS image URL for the photo.",
   "家から": "From home",
@@ -1360,6 +1364,7 @@ function card(item) {
     actions.append(link);
   }
   const title = element('h3',displayTitle(item));
+  const place = item.type === 'おでかけ' && item.outingPlace ? element('p','📍 '+item.outingPlace,'outing-place') : null;
   const note = language === 'en' ? item.noteEn || item.noteJa : item.noteJa || item.noteEn;
   const alternateTitle = language === 'en' ? item.titleEn && item.title : item.titleEn;
   const alternateNote = language === 'en' ? item.noteEn && item.noteJa : item.noteJa && item.noteEn;
@@ -1379,6 +1384,7 @@ function card(item) {
     icon.setAttribute('aria-hidden','true');
     const text = element('div','');
     text.append(element('small',t(video || linkSource(url))),title,meta);
+    if (place) text.append(place);
     heading.append(icon,text);
     const embed = postEmbed(url);
     if (!item.imageUrl && embed.startsWith('https://www.instagram.com/reel/')) {
@@ -1400,6 +1406,7 @@ function card(item) {
   } else {
     if (state === 'visited') inside.append(visitDate);
     inside.append(meta,title);
+    if (place) inside.append(place);
     inside.append(cardNotes);
     if (!note && item.description) inside.append(element('p',item.description,'muted link-description'));
     inside.append(tags,actions);
@@ -1508,6 +1515,9 @@ field('category').onchange = () => { suggestEditorCategory = false; markEditorCa
 field('title').oninput = updateCategorySuggestion;
 function syncTravelField() {
   const show = field('type').value==='おでかけ';
+  const showPlace = show && (!family || family.supportsOutingPlace);
+  $('outingPlaceField').hidden = !showPlace;
+  field('outingPlace').disabled = !showPlace;
   $('travelField').hidden = !show;
   field('travelMinutes').disabled = !show;
   const wishlist = field('type').value==='ほしいもの';
@@ -1546,6 +1556,7 @@ function openEditor(item) {
   for (const [i,key] of ["imageUrl2","imageUrl3","imageUrl4","imageUrl5"].entries()) field(key).value = item?.extraImageUrls?.[i] || '';
   field('labels').value=item?.labels.join('、') || '';
   field('date').value=item?.date || '';
+  field('outingPlace').value = item?.outingPlace || '';
   field('travelMinutes').value=item?.travelMinutes ?? '';
   field('price').value=item?.price ?? '';
   syncTravelField();
@@ -1605,6 +1616,7 @@ form.onsubmit = async event => {
     ...(photoKeys.length > 1 ? {extraImageUrls:photoUrls.slice(1)} : {}),
     description: editing?.url === url?.href ? editing?.description || '' : '',
     price:field('type').value==='ほしいもの' && Number.isSafeInteger(field('price').valueAsNumber) ? field('price').valueAsNumber : null,
+    ...(field('outingPlace').disabled ? {} : {outingPlace:field('outingPlace').value.trim()}),
     travelMinutes:field('type').value==='おでかけ' && Number.isInteger(minutes) && minutes>=0 ? minutes : null,
     id:editing?.id || crypto.randomUUID(),version:editing?.version,
     title:field('title').value.trim() || (url && (videoSource(url) || instagram(url) || threadsPost(url) ? (language==='en' ? t(linkSource(url))+' post' : linkSource(url)+'の投稿') : url.hostname)) || t('タイトル未設定'),
