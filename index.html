@@ -260,6 +260,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label>タイトル（任意） <input name="title" maxlength="120"></label>
 <details id="editorDetails">
 <summary>詳細を追加</summary>
+<label>写真のURL（任意） <input name="imageUrl" inputmode="url" maxlength="2500" placeholder="https://…"></label>
 <label>ラベル（任意・読点またはカンマ区切り） <input name="labels" placeholder="プール付き、温泉"></label>
 <label>予定日（任意） <input name="date" type="date"></label>
 <label id="priceField" hidden>金額（円・任意） <input name="price" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
@@ -397,6 +398,7 @@ const english = {
   "入れ替え": "Shuffle",
   "家から何分？（任意）": "Minutes from home (optional)",
   "写真のURL（任意）": "Photo URL (optional)",
+  "写真には https の画像URLを入力してください。": "Enter an HTTPS image URL for the photo.",
   "家から": "From home",
   "写真にはHTTPSのURLを入力してください。": "Enter an HTTPS URL for the photo.",
   "こんど": "Next Together",
@@ -1252,6 +1254,7 @@ function openEditor(item) {
   field('url').value=item?.url || '';
   field('url').required=!item || Boolean(item.url);
   field('title').value=item?.title || '';
+  field('imageUrl').value=item?.imageUrl || '';
   field('labels').value=item?.labels.join('、') || '';
   field('date').value=item?.date || '';
   field('travelMinutes').value=item?.travelMinutes ?? '';
@@ -1291,9 +1294,18 @@ form.onsubmit = async event => {
   }
   const duplicate = url && entries.find(entry => entry.id!==editing?.id && entry.url && canonical(new URL(entry.url))===canonical(url));
   if (duplicate) { $('error').textContent=t('このリンクは登録済みです。'); return; }
+  const rawImage = field('imageUrl').value.trim();
+  const image = rawImage && urlFrom(rawImage);
+  if (rawImage && (!/^https:\/\//i.test(rawImage) || image?.protocol !== 'https:' ||
+      /[\s\\<>]/.test(rawImage) || image.href.length > 2500)) {
+    $('editorDetails').open = true;
+    $('error').textContent = t('写真には https の画像URLを入力してください。');
+    field('imageUrl').focus();
+    return;
+  }
   const minutes = field('travelMinutes').valueAsNumber;
   const item = {
-    imageUrl: editing?.url === url?.href ? editing?.imageUrl || '' : youtubeThumbnail(url),
+    imageUrl: image?.href || youtubeThumbnail(url),
     description: editing?.url === url?.href ? editing?.description || '' : '',
     price:field('type').value==='ほしいもの' && Number.isSafeInteger(field('price').valueAsNumber) ? field('price').valueAsNumber : null,
     travelMinutes:field('type').value==='おでかけ' && Number.isInteger(minutes) && minutes>=0 ? minutes : null,
