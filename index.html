@@ -95,6 +95,18 @@ dialog[open] { animation: dialog-enter .2s ease-out; }
 #shareLine[hidden] { display: none; }
 @media(max-width:480px) { .bar { flex-wrap: wrap; } }
 .home-panel { margin: 0 0 24px; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); border-radius: 22px; background: #ffffffed; box-shadow: 0 12px 24px -21px #2939558a; }
+.month-dashboard { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:10px; }
+.month-dashboard section { padding:12px; border:1px solid var(--line); border-radius:14px; min-width:0; }
+.month-dashboard h3,.home-shuffle h3 { margin:0 0 8px; font-size:1rem; }
+.month-dashboard p { margin:.35rem 0; }
+.month-dashboard progress { width:100%; accent-color:#7258a3; }
+.deadline-list { list-style:none; padding:0; margin:0; }
+.deadline-list button { display:flex; justify-content:space-between; align-items:center; gap:.5rem; width:100%; min-height:44px; text-align:left; }
+.deadline-list small { white-space:nowrap; }
+.home-shuffle { margin-top:16px; padding-top:12px; border-top:1px solid var(--line); }
+.home-shuffle .home-cover { aspect-ratio: 3/1; }
+.home-shuffle .home-photo-carousel img { max-height:150px; object-fit:cover; }
+.home-shuffle .home-links .home-chip { display:inline-block; padding:.15rem .55rem; margin:.25rem .25rem .45rem; border-radius:1rem; background:#eee6fa; color:#422a60; }
 .home-panel h2 { margin: 0 0 12px; }
 .home-panel p { margin: 0 0 12px; }
 .home-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px),1fr)); gap: 8px; }
@@ -311,11 +323,14 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <div class="save-toast" id="saveToast" role="status" aria-atomic="true"></div>
 <main id="main">
 <section class="home-panel" id="homePanel" aria-labelledby="homeTitle" hidden>
-<div class="home-heading"><h2 id="homeTitle">こんど、どうする？</h2><button id="shuffleHome">シャッフル</button></div>
+<h2 id="homeTitle">今月の整理</h2>
+<div id="monthDashboard" class="month-dashboard"></div>
+<section class="home-shuffle" aria-labelledby="shuffleTitle"><div class="home-heading"><h3 id="shuffleTitle">こんど、どうする？</h3><button id="shuffleHome">シャッフル</button></div>
 <p class="muted" id="englishIntro" lang="en" hidden>Save places to go, things to buy, and ideas to try. Pick what’s next together.</p>
 <p class="muted" id="homeHint"></p>
 <div class="home-links" id="homeLinks"></div>
 <div class="row" id="homeQuick" hidden></div>
+</section>
 <div class="home-history">
   <button id="visitedList">行ったリスト</button>
   <button id="recordPast">過去のおでかけを記録</button>
@@ -372,6 +387,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <details id="extraPhotoFields" hidden><summary>写真を追加（最大5枚）</summary><label>写真2のURL <input name="imageUrl2" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真3のURL <input name="imageUrl3" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真4のURL <input name="imageUrl4" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真5のURL <input name="imageUrl5" inputmode="url" maxlength="2500" placeholder="https://…"></label></details>
 <label>ラベル（任意・読点またはカンマ区切り） <input name="labels" placeholder="プール付き、温泉"></label>
 <label>予定日（任意） <input name="date" type="date"></label>
+<label id="endsOnField" hidden>終了日（任意） <input name="endsOn" type="date" max="9999-12-31"></label>
 <label id="priceField" hidden>金額（円・任意） <input name="price" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
 <label id="outingPlaceField" hidden>場所（任意） <input name="outingPlace" maxlength="120" placeholder="文京区、箱根、上野駅"></label>
 <label id="wishlistPointsField" hidden>買いものポイント <input name="wishlistPoints" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="自動"></label>
@@ -589,6 +605,19 @@ const english = {
   "近場イベント・施設":"Local event or venue",
   "近場の公園":"Local park",
   "おでかけポイント":"Outing points",
+  "今月の整理":"This month",
+  "今月のサマリー":"Monthly summary",
+  "期限が近い順":"Ending soon",
+  "今月のプラン":"This month’s plan",
+  "終了日（任意）":"End date (optional)",
+  "終了日":"Ends",
+  "30日以内に終了する候補はありません。":"No candidates end in the next 30 days.",
+  "今月のプランはまだありません。":"No saved plan this month.",
+  "プランを作る":"Create a plan",
+  "プランを開く":"Open plan",
+  "今日まで":"Ends today",
+  "有料":"Paid",
+  "無料":"Free",
   "買いものポイント":"Wishlist points",
   "自動":"Automatic",
   "買った":"Bought",
@@ -928,7 +957,7 @@ function homeActivity(item) {
 function homeCandidates() {
   const today = todayInJapan();
   return entries.filter(item => item.type !== 'おでかけ' ||
-    (visitStatus(item) !== 'visited' && (!item.date || item.date >= today)));
+    (visitStatus(item) !== 'visited' && (!item.date || item.date >= today) && (!item.endsOn || item.endsOn >= today)));
 }
 function shuffleHome(items, previous) {
   discoveryIds = items.map(item => item.id);
@@ -955,7 +984,67 @@ function homeFeature(items, today) {
     .sort((a,b) => b.votes.length - a.votes.length)[0];
   return favorite ? {item: favorite, kind: 'favorite'} : null;
 }
+function daysUntil(today,end) {
+  return (Date.parse(end+'T00:00:00Z') - Date.parse(today+'T00:00:00Z')) / 86400000;
+}
+function renderMonthDashboard(today) {
+  const month = today.slice(0,7);
+  const plan = (family ? family.plans : localPlans)?.[month];
+  const actual = monthlyActual(month);
+  const byId = new Map(entries.map(item=>[item.id,item]));
+  const sections = ['今月のサマリー','期限が近い順','今月のプラン'].map(title=>{
+    const section = element('section');
+    section.append(element('h3',t(title)));
+    return section;
+  });
+  const [summary,deadlines,planning] = sections;
+  const actualLabel = t('実績')+' '+actual+'pt / '+t('目標')+' 8pt';
+  const progress = element('progress');
+  progress.max = 8;
+  progress.value = Math.min(actual,8);
+  progress.setAttribute('aria-label',actualLabel);
+  summary.append(element('strong',actualLabel),progress);
+  if (plan) {
+    let filled = 0, slots = 0, total = 0;
+    for (const category of planCategories) {
+      const picks = plan.slots?.[category] || [];
+      if (!picks.length) continue;
+      const selected = picks.map(id=>byId.get(id)).filter(Boolean).length;
+      filled += selected;
+      slots += picks.length;
+      total += picks.reduce((sum,id)=>sum+planSlotPoints(byId.get(id),category),0);
+      planning.append(element('p',t(category)+' '+selected+'/'+picks.length));
+    }
+    summary.append(element('p',t('計画')+' '+total+'pt'));
+    planning.append(element('p',language==='en' ? filled+'/'+slots+' filled · '+total+'pt' : slots+'枠中'+filled+'枠決定 · '+total+'pt'));
+  } else planning.append(element('p',t('今月のプランはまだありません。'),'muted'));
+  if (monthlyPlansEnabled()) {
+    const button = element('button',t(plan ? 'プランを開く' : 'プランを作る'));
+    button.onclick = () => $('openMonthlyPlan').click();
+    planning.append(button);
+  }
+  const ending = entries.filter(item=>item.type==='おでかけ' && visitStatus(item)==='candidate')
+    .map(item=>({item,days:daysUntil(today,item.endsOn)}))
+    .filter(({days})=>days>=0 && days<=30).sort((a,b)=>a.days-b.days);
+  if (ending.length) {
+    const list = element('ul',null,'deadline-list');
+    for (const {item,days} of ending) {
+      const row = element('li');
+      const button = element('button');
+      const countdown = days===0 ? t('今日まで') : language==='en' ? days+(days===1 ? ' day left' : ' days left') : 'あと'+days+'日';
+      button.append(element('span',displayTitle(item)),element('small',countdown));
+      button.onclick = () => showHomeCard(item);
+      row.append(button);
+      list.append(row);
+    }
+    deadlines.append(list);
+  } else deadlines.append(element('p',t('30日以内に終了する候補はありません。'),'muted'));
+  $('monthDashboard').replaceChildren(...sections);
+}
 function renderHome() {
+  $('homeTitle').textContent = t('今月の整理');
+  $('shuffleTitle').textContent = t('こんど、どうする？');
+  renderMonthDashboard(todayInJapan());
   const featured = homeFeature(entries,todayInJapan());
   const quick = $('homeQuick');
   const nearby = featured?.kind === 'upcoming' ? null : entries
@@ -1008,6 +1097,13 @@ function renderHome() {
   if (item.imageUrl && item.extraImageUrls?.length) hero.append(cardPhotos(item,'home-photo-carousel'));
   else button.append(makeCover(item,'home-cover'));
   button.append(element('strong',displayTitle(item)));
+  if ((item.type==='おでかけ' && pointsEnabled()) ||
+      (item.type==='ほしいもの' && wishlistPointsEnabled() && (item.points != null || wishlistBudgetPoints(item.price) != null))) {
+    button.append(element('span',pointsFor(item)+'pt','home-chip'));
+  }
+  for (const label of ['有料','無料']) {
+    if (item.labels?.includes(label)) button.append(element('span',t(label),'home-chip'));
+  }
   if (feature?.kind === 'upcoming') {
     button.append(element('small',t('次の予定')+' · '+(item.date || t('日程未定'))));
   } else if (feature?.kind === 'favorite') {
@@ -1492,6 +1588,7 @@ function card(item) {
   }
   if (state === 'planned') meta.append(' · '+t('行く予定')+' '+(item.date || t('日程未定')));
   else if (state !== 'visited' && item.date) meta.append(' · '+t('予定')+' '+item.date);
+  if (item.type==='おでかけ' && item.endsOn) meta.append(' · '+t('終了日')+' '+item.endsOn);
   if (item.type==='おでかけ' && item.travelMinutes != null) meta.append(' · '+travelLabel(item.travelMinutes));
   if (item.type==='ほしいもの' && Number.isSafeInteger(item.price)) meta.append(' · '+yen(item.price));
   if (item.type==='ほしいもの' && wishlistPointsEnabled()) {
@@ -1811,6 +1908,9 @@ field('category').onchange = () => {
 field('title').oninput = updateCategorySuggestion;
 function syncTravelField() {
   const show = field('type').value==='おでかけ';
+  const canEnd = show && (!family || family.supportsOutingEndDates);
+  $('endsOnField').hidden = !canEnd;
+  field('endsOn').disabled = !canEnd;
   const showPlace = show && (!family || family.supportsOutingPlace);
   $('outingPlaceField').hidden = !showPlace;
   field('outingPlace').disabled = !showPlace;
@@ -1860,6 +1960,7 @@ function loadMonthlyPlan(month) {
   $('planNotice').textContent = '';
   renderMonthlyPlan();
 }
+function planSlotPoints(item,category) { return item ? pointsFor(item) : outingPoints[category]; }
 function renderMonthlyPlan() {
   const byId = new Map(entries.map(item=>[item.id,item]));
   const visits = entries.filter(item=>item.type==='おでかけ' && visitStatus(item)==='visited' && item.visitedOn?.slice(0,7)===planMonth);
@@ -1884,7 +1985,7 @@ function renderMonthlyPlan() {
     row.append(countLabel);
     picks.forEach((id,index)=>{
       const item = byId.get(id);
-      estimated += item ? pointsFor(item) : outingPoints[category];
+      estimated += planSlotPoints(item,category);
       const choices = entries.filter(entry=>entry.type==='おでかけ' && entry.category===category &&
         (entry.id===id || (visitStatus(entry)!=='visited' && (entry.regular || !selected.includes(entry.id)))));
       const line = element('div','','row plan-slot');
@@ -2015,6 +2116,7 @@ function openEditor(item) {
   for (const [i,key] of ["imageUrl2","imageUrl3","imageUrl4","imageUrl5"].entries()) field(key).value = item?.extraImageUrls?.[i] || '';
   field('labels').value=item?.labels.join('、') || '';
   field('date').value=item?.date || '';
+  field('endsOn').value=item?.endsOn || '';
   field('regular').checked = Boolean(item?.regular);
   field('points').value = item ? pointsFor(item) : outingPoints[field('category').value] ?? 0;
   field('outingPlace').value = item?.outingPlace || '';
@@ -2088,6 +2190,7 @@ form.onsubmit = async event => {
     ...(!field('regular').disabled ? {regular:field('regular').checked} : {}),
     ...(field('outingPlace').disabled ? {} : {outingPlace:field('outingPlace').value.trim()}),
     ...(!field('points').disabled ? {points: Number.isInteger(field('points').valueAsNumber) ? field('points').valueAsNumber : outingPoints[field('category').value] ?? 0} : {}),
+    ...(field('endsOn').disabled ? {} : {endsOn:field('endsOn').value}),
     travelMinutes:field('type').value==='おでかけ' && Number.isInteger(minutes) && minutes>=0 ? minutes : null,
     id:editing?.id || crypto.randomUUID(),version:editing?.version,
     title:field('title').value.trim() || field('titleEn').value.trim() || (url && (videoSource(url) || instagram(url) || threadsPost(url) ? (language==='en' ? t(linkSource(url))+' post' : linkSource(url)+'の投稿') : url.hostname)) || t('タイトル未設定'),
