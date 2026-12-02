@@ -83,7 +83,7 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
       .filter(record=>record.data.kind==='card')
@@ -91,13 +91,32 @@ function snapshot_(records, member) {
 }
 function dispatch_(input, sheet) {
   const {action,session} = input;
-  if (!['state','create','join','invite','card','vote','deleteCard'].includes(action)) fail_('invalid_request');
+  if (!['state','create','join','invite','card','vote','deleteCard','makeTransfer','acceptTransfer'].includes(action)) fail_('invalid_request');
   if (action!=='state' && !validSecret_(session)) fail_('invalid_session');
   if (action==='state' && !validSecret_(session)) return {memberId:null,supportsMemberNames:true};
   const records=readRecords_(sheet);
   const sessionHash=hash_(session);
   const member=records.find(record=>record.data.kind==='member'&&record.data.tokenHash===sessionHash)?.data;
   if (action==='state') return member?snapshot_(records,member):{memberId:null,supportsMemberNames:true};
+  if (action==='makeTransfer') {
+    if (!member) fail_('membership_required');
+    const code=secret_();
+    const source=records.find(record=>record.data===member);
+    write_(sheet,records,{...member,transferHash:hash_(code),transferExpires:Date.now()+600000},source);
+    return {code};
+  }
+  if (action==='acceptTransfer') {
+    if (member) fail_('transfer_target_joined');
+    if (!validSecret_(input.code)) fail_('invalid_transfer');
+    const codeHash=hash_(input.code);
+    const source=records.find(record=>record.data.kind==='member' && record.data.transferHash===codeHash && record.data.transferExpires>Date.now());
+    if (!source) fail_('invalid_transfer');
+    const moved={...source.data,tokenHash:sessionHash};
+    delete moved.transferHash;
+    delete moved.transferExpires;
+    write_(sheet,records,moved,source);
+    return snapshot_(records,moved);
+  }
   if (action==='create') {
     if (member?.owner) return snapshot_(records,member);
     if (member || records.some(record=>record.data.kind==='member'&&record.data.owner)) fail_('already_joined');
