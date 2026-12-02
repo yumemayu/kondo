@@ -266,6 +266,18 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .home-card-actions { margin-top:.5rem; gap:.4rem; }
 .home-links .home-card-actions button { width:auto; min-height:44px; margin:0; padding:.4rem .75rem; text-align:center; }
 .home-vote[aria-pressed="true"] { color:#84234d; background:#ffe1ed; border-color:currentColor; }
+[data-trading] { --rim:#73a6db; --rim-light:#b9dffd; --ink-tier:#204e80; border:5px solid transparent; background:linear-gradient(var(--card,#fffdf9),var(--card,#fffdf9)) padding-box,linear-gradient(137deg,var(--rim-light),var(--rim) 55%,var(--rim-light)) border-box; }
+[data-trading="gold"] { --rim:#c99813; --rim-light:#ffe899; --ink-tier:#5a3900; box-shadow:0 6px 22px #916b2038; }
+[data-trading="orange"] { --rim:#d67527; --rim-light:#ffd3a6; --ink-tier:#79360b; }
+[data-trading="purple"] { --rim:#8956b3; --rim-light:#e4c9f7; --ink-tier:#593379; }
+[data-trading="teal"] { --rim:#249984; --rim-light:#a0e4d2; --ink-tier:#125748; }
+[data-trading="green"] { --rim:#75a94b; --rim-light:#d8efb7; --ink-tier:#365c16; }
+.trading-photo { position:relative; min-width:0; }
+.trading-category,.trading-points { position:absolute; top:.55rem; z-index:1; pointer-events:none; }
+.trading-category { left:.55rem; padding:.25rem .55rem; border-radius:1rem; color:#fff; background:#222e; font-size:.8rem; }
+.trading-points { right:.55rem; display:grid; place-items:center; width:3.15rem; aspect-ratio:1; border:2px solid white; border-radius:50%; background:linear-gradient(135deg,var(--rim-light),var(--rim)); color:#141414; box-shadow:0 2px 7px #0005; font-size:.88rem; }
+.trading-stars { color:var(--ink-tier); font-size:.8rem; }
+.month-points { width:fit-content; background:#efe5fb; color:#422a60; border-radius:1rem; padding:.45rem .85rem; font-weight:750; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -293,6 +305,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <section id="familyLoad" hidden><div class="loading-deck" id="loadingDeck" aria-hidden="true" hidden><span></span><span>♡</span></div><p role="status" id="familyLoadText"></p><button id="retryFamilyLoad" hidden>再読み込み</button>
 <div id="familySkeleton" class="grid" aria-hidden="true"><div class="family-placeholder"></div><div class="family-placeholder"></div></div></section>
 <p id="budgetTotal" role="status" hidden></p>
+<p id="monthPoints" class="month-points" hidden></p>
 <details id="listFilters">
 <summary id="listFiltersTitle">絞り込み・並び替え</summary>
 <div class="row filters" id="categories" aria-label="カテゴリ"></div>
@@ -329,6 +342,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label>予定日（任意） <input name="date" type="date"></label>
 <label id="priceField" hidden>金額（円・任意） <input name="price" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
 <label id="outingPlaceField" hidden>場所（任意） <input name="outingPlace" maxlength="120" placeholder="文京区、箱根、上野駅"></label>
+<label id="outingPointsField" hidden>おでかけポイント <input name="points" type="number" min="0" max="100" step="1" inputmode="numeric"></label>
 <label id="travelField">家から何分？（任意） <input name="travelMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="30"></label>
 </details>
 <p id="error" role="alert"></p>
@@ -397,6 +411,10 @@ const groups = {
   ほしいもの: ['服・小物','おもちゃ','暮らし','未分類'],
   アイディア: ['レシピ','工作','おうち遊び','未分類']
 };
+const pointsCategories = ["海外旅行","国内宿泊","実家泊","日帰り遠出","体験","近場イベント・施設","近場の公園","買い物","カフェ・ごはん","未分類"];
+const outingPoints = {"海外旅行":12,"国内宿泊":5,"実家泊":4,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
+function pointsEnabled() { return !family || Boolean(family.supportsOutingPoints); }
+function pointsFor(item) { return item.points ?? outingPoints[item.category] ?? 0; }
 const baseOutingCategories = [...groups['おでかけ']];
 function setOutingCategories(expanded, artActivity) {
   const categories = [...baseOutingCategories];
@@ -404,7 +422,7 @@ function setOutingCategories(expanded, artActivity) {
   if (artActivity) categories.splice(categories.indexOf('イベント'),0,'美術館','アクティビティ');
   groups['おでかけ'] = categories;
 }
-setOutingCategories(true,true);
+groups['おでかけ'] = pointsCategories;
 const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
 const $ = id => document.getElementById(id);
 const english = {
@@ -515,6 +533,16 @@ const english = {
   "引き継ぎリンクの期限が切れたか、使用済みです。": "This transfer link has expired or already been used.",
   "このブラウザはすでに家族スペースに参加しています。": "This browser has already joined the family space.",
   "同じメンバーとして引き継ぎました。": "Your membership has been moved.",
+  "海外旅行":"Overseas trip",
+  "国内宿泊":"Domestic overnight trip",
+  "実家泊":"Stay with family",
+  "日帰り遠出":"Day trip",
+  "体験":"Activity",
+  "近場イベント・施設":"Local event or venue",
+  "近場の公園":"Local park",
+  "おでかけポイント":"Outing points",
+  "今月":"This month",
+  "目標":"Goal",
   "写真のURL（任意）": "Photo URL (optional)",
   "写真には https の画像URLを入力してください。": "Enter an HTTPS image URL for the photo.",
   "家から": "From home",
@@ -668,9 +696,9 @@ const field = name => form.elements.namedItem(name);
 const pref = $('prefsForm').elements;
 const storageKey = 'kondo-prototype-v1';
 const samples = [
-  {id:'demo-1',title:'プールと温泉のあるホテル',type:'おでかけ',category:'旅行',labels:['プール付き','温泉'],votes:['家族1','家族2'],added:'2026-11-29T02:00:00Z'},
-  {id:'demo-2',title:'温泉街で一泊',type:'おでかけ',category:'旅行',labels:['温泉'],votes:['家族1'],added:'2026-11-28T02:00:00Z'},
-  {id:'demo-3',title:'遊具のある公園',type:'おでかけ',category:'公園',labels:[],votes:['家族1'],added:'2026-11-27T02:00:00Z'},
+  {id:'demo-1',title:'プールと温泉のあるホテル',type:'おでかけ',category:'国内宿泊',labels:['プール付き','温泉'],votes:['家族1','家族2'],added:'2026-11-29T02:00:00Z'},
+  {id:'demo-2',title:'温泉街で一泊',type:'おでかけ',category:'国内宿泊',labels:['温泉'],votes:['家族1'],added:'2026-11-28T02:00:00Z'},
+  {id:'demo-3',title:'遊具のある公園',type:'おでかけ',category:'近場の公園',labels:[],votes:['家族1'],added:'2026-11-27T02:00:00Z'},
   {id:'demo-4',title:'おうちクリームソーダ',type:'アイディア',category:'レシピ',labels:[],votes:[],added:'2026-11-27T02:00:00Z'}
 ];
 function load() {
@@ -1004,6 +1032,14 @@ function render(shuffleIdea = false) {
   $('tabs').replaceChildren(...Object.keys(groups).map(name => chip(t(name),type===name,() => {
     selectListRoute(routeFor(name));
   })));
+  const monthPoints = $('monthPoints');
+  monthPoints.hidden = waiting || type !== 'おでかけ' || !pointsEnabled();
+  if (!monthPoints.hidden) {
+    const month = todayInJapan().slice(0,7);
+    const total = entries.filter(item => item.type==='おでかけ' && visitStatus(item)==='visited' && item.visitedOn?.slice(0,7)===month)
+      .reduce((sum,item)=>sum+pointsFor(item),0);
+    monthPoints.textContent = t('今月')+' '+total+'pt / '+t('目標')+' 8pt';
+  }
   $('familyLoad').hidden = !waiting;
   $('familyLoadText').textContent = waiting ? t(familyLoad === 'loading'
     ? '家族のリストを読み込んでいます…'
@@ -1067,7 +1103,8 @@ function render(shuffleIdea = false) {
         .format(new Date(month+'-01T00:00:00Z')) : t('日付未設定');
       const grid = element('div','','grid');
       grid.append(...items.map(card));
-      section.append(element('h3',title),grid);
+      const total = entries.filter(item=>item.type==='おでかけ' && visitStatus(item)==='visited' && item.visitedOn?.slice(0,7)===month).reduce((sum,item)=>sum+pointsFor(item),0);
+      section.append(element('h3',title+(month && pointsEnabled() ? ' · '+total+'pt' : '')),grid);
       return section;
     }));
   } else $('cards').replaceChildren(...matches.map(card));
@@ -1352,6 +1389,9 @@ function card(item) {
   const url = item.url && urlFrom(item.url);
   const video = url && videoSource(url);
   const article = element('article','',video ? 'card video-card' : 'card');
+  const tiers = {'海外旅行':['gold',3],'国内宿泊':['blue',2],'実家泊':['orange',2],'日帰り遠出':['purple',1],'体験':['teal',1],'近場イベント・施設':['teal',1],'近場の公園':['green',1]};
+  const tier = item.type==='おでかけ' && pointsEnabled() && Object.hasOwn(tiers,item.category) ? tiers[item.category] : null;
+  if (tier) article.dataset.trading = tier[0];
   article.id = 'entry-'+item.id;
   article.tabIndex = -1;
   const inside = element('div','','inside');
@@ -1496,6 +1536,17 @@ function card(item) {
     for (const comment of comments) notes.append(element('li',comment.name ? comment.name+' · '+comment.text : comment.text));
     inside.append(notes);
   }
+  if (tier) {
+    const cover = article.querySelector('.photo-carousel,.social-card-media,.cover');
+    if (cover) {
+      const frame = element('div','','trading-photo');
+      cover.replaceWith(frame);
+      frame.append(cover,element('span',t(item.category),'trading-category'),element('strong',pointsFor(item)+' pt','trading-points'));
+    }
+    const stars = element('div','★'.repeat(tier[1]),'trading-stars');
+    stars.setAttribute('aria-hidden','true');
+    inside.querySelector('h3')?.before(stars);
+  }
   actions.append(footer);
   article.append(actions);
   return article;
@@ -1607,6 +1658,7 @@ function markEditorCategory() {
 }
 function setEditorCategories(values, selected) {
   const select = field('category');
+  if (editing?.type === field('type').value && selected === editing.category && !values.includes(selected)) values = [...values,selected];
   options(select,values,values.includes(selected) ? selected : '未分類');
   $('editorCategoryButtons').replaceChildren(...values.map(value => {
     const button = element('button',t(value));
@@ -1623,15 +1675,22 @@ function setEditorCategories(values, selected) {
 function updateCategorySuggestion() {
   if (!suggestEditorCategory || field('type').value !== 'おでかけ') return;
   field('category').value = suggestOutingCategory(urlFrom(field('url').value),field('title').value,groups['おでかけ']);
+  field('points').value = outingPoints[field('category').value] ?? 0;
   markEditorCategory();
 }
-field('category').onchange = () => { suggestEditorCategory = false; markEditorCategory(); };
+field('category').onchange = () => {
+  suggestEditorCategory = false;
+  field('points').value = outingPoints[field('category').value] ?? 0;
+  markEditorCategory();
+};
 field('title').oninput = updateCategorySuggestion;
 function syncTravelField() {
   const show = field('type').value==='おでかけ';
   const showPlace = show && (!family || family.supportsOutingPlace);
   $('outingPlaceField').hidden = !showPlace;
   field('outingPlace').disabled = !showPlace;
+  $('outingPointsField').hidden = !show || !pointsEnabled();
+  field('points').disabled = !show || !pointsEnabled();
   $('travelField').hidden = !show;
   field('travelMinutes').disabled = !show;
   const wishlist = field('type').value==='ほしいもの';
@@ -1670,6 +1729,7 @@ function openEditor(item) {
   for (const [i,key] of ["imageUrl2","imageUrl3","imageUrl4","imageUrl5"].entries()) field(key).value = item?.extraImageUrls?.[i] || '';
   field('labels').value=item?.labels.join('、') || '';
   field('date').value=item?.date || '';
+  field('points').value = item ? pointsFor(item) : outingPoints[field('category').value] ?? 0;
   field('outingPlace').value = item?.outingPlace || '';
   field('travelMinutes').value=item?.travelMinutes ?? '';
   field('price').value=item?.price ?? '';
@@ -1731,6 +1791,7 @@ form.onsubmit = async event => {
     description: editing?.url === url?.href ? editing?.description || '' : '',
     price:field('type').value==='ほしいもの' && Number.isSafeInteger(field('price').valueAsNumber) ? field('price').valueAsNumber : null,
     ...(field('outingPlace').disabled ? {} : {outingPlace:field('outingPlace').value.trim()}),
+    ...(!field('points').disabled ? {points: Number.isInteger(field('points').valueAsNumber) ? field('points').valueAsNumber : outingPoints[field('category').value] ?? 0} : {}),
     travelMinutes:field('type').value==='おでかけ' && Number.isInteger(minutes) && minutes>=0 ? minutes : null,
     id:editing?.id || crypto.randomUUID(),version:editing?.version,
     title:field('title').value.trim() || (url && (videoSource(url) || instagram(url) || threadsPost(url) ? (language==='en' ? t(linkSource(url))+' post' : linkSource(url)+'の投稿') : url.hostname)) || t('タイトル未設定'),
@@ -1826,6 +1887,7 @@ $('pastForm').onsubmit = async event => {
     url.searchParams.set('query',title);
     const item = {
       id:crypto.randomUUID(), title, url:url.href, type:'おでかけ', category:$('pastCategory').value,
+      ...(pointsEnabled() ? {points:outingPoints[$('pastCategory').value] ?? 0} : {}),
       labels:[], votes:[], added:new Date().toISOString(), date:'',
       visitStatus:'visited', visitedOn:$('pastDate').value
     };
@@ -1972,6 +2034,7 @@ function acceptFamily(snapshot) {
   if (!snapshot.memberId) return;
   family = snapshot;
   setOutingCategories(Boolean(snapshot.supportsExpandedOutingCategories),Boolean(snapshot.supportsArtActivityCategories));
+  if (snapshot.supportsOutingPoints) groups['おでかけ'] = pointsCategories;
   entries = snapshot.entries;
   $('person').parentElement.hidden = true;
   render();
