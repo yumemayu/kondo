@@ -239,6 +239,14 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #photoAlbum { width:min(840px,94vw); max-width:none; }
 #photoAlbum .photo-slide img { display:block; width:100%; height:min(58vh,620px); object-fit:contain; }
 #photoAlbum .photo-slide p { padding:1rem; text-align:center; }
+#tabs { gap:clamp(8px,2vw,15px); }
+#tabs button { min-height:86px; border:1px solid currentColor; box-shadow:0 4px 0 #30224535,0 7px 12px #30224515; text-align:center; }
+#tabs button[aria-pressed="true"] { outline:2px solid currentColor; outline-offset:-4px; }
+#tabs button:active { box-shadow:0 1px 0 #30224535; }
+#tabs button::before { display:grid; place-items:center; width:1.7em; height:1.7em; border-radius:.6em; background:#ffffffb8; }
+.editor-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.editor-heading h3 { margin:0; }
+.editor-heading .card-delete { min-height:44px; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -278,7 +286,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <section id="ideaPick" aria-label="こんど試してみる？" hidden></section>
 <section class="grid" id="cards" aria-label="保存したリンク"></section>
 </main>
-<dialog id="editor"><form id="editForm"><h3 id="editTitle">リンクを追加</h3>
+<dialog id="editor"><form id="editForm"><div class="editor-heading"><h3 id="editTitle">リンクを追加</h3><button type="button" id="deleteCard" class="card-delete" hidden>カードを削除</button></div>
 <label>リンク <input name="url" required placeholder="https://…" inputmode="url"></label>
 <p id="source" class="muted"></p>
 <button id="editorPreview" type="button" hidden>投稿をプレビュー</button>
@@ -304,7 +312,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <label id="travelField">家から何分？（任意） <input name="travelMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="30"></label>
 </details>
 <p id="error" role="alert"></p>
-<div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary">保存する</button><button type="button" id="deleteCard" class="card-delete" hidden>カードを削除</button></div>
+<div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary">保存する</button></div>
 </form></dialog>
 <dialog id="photoAlbum" aria-labelledby="photoAlbumTitle">
 <div class="row"><h3 id="photoAlbumTitle"></h3><button type="button" id="closePhotoAlbum" autofocus>閉じる</button></div>
@@ -757,13 +765,21 @@ function chip(text, active, action) {
   button.onclick = action;
   return button;
 }
+const homeLastKey = 'kondo:last-home-pick';
 let discoveryIds = [];
-function shuffleHome() {
-  discoveryIds = entries.map(item => item.id);
+let shownHomeId;
+function homeCandidates() {
+  const today = todayInJapan();
+  return entries.filter(item => item.type !== 'おでかけ' ||
+    (visitStatus(item) !== 'visited' && (!item.date || item.date >= today)));
+}
+function shuffleHome(items, previous) {
+  discoveryIds = items.map(item => item.id);
   for (let i = discoveryIds.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [discoveryIds[i],discoveryIds[j]] = [discoveryIds[j],discoveryIds[i]];
   }
+  if (discoveryIds.length > 1 && discoveryIds[0] === previous) discoveryIds.push(discoveryIds.shift());
 }
 function travelLabel(minutes) {
   return language === 'en' ? minutes+' min from home' : '家から'+minutes+'分';
@@ -779,9 +795,9 @@ function homeFeature(items, today) {
   return favorite ? {item: favorite, kind: 'favorite'} : null;
 }
 function renderHome() {
-  const feature = homeFeature(entries,todayInJapan());
+  const featured = homeFeature(entries,todayInJapan());
   const quick = $('homeQuick');
-  const nearby = feature?.kind === 'upcoming' ? null : entries
+  const nearby = featured?.kind === 'upcoming' ? null : entries
     .filter(item => item.type === 'おでかけ' && visitStatus(item) === 'candidate' &&
       Number.isFinite(item.travelMinutes) && item.travelMinutes <= 30)
     .sort((a,b) => b.votes.length-a.votes.length || a.travelMinutes-b.travelMinutes)[0];
@@ -798,11 +814,28 @@ function renderHome() {
     };
     quick.append(button);
   }
-  const byId = new Map(entries.filter(item => item.type !== 'おでかけ' || visitStatus(item) !== 'visited')
-    .map(item => [item.id,item]));
-  const ordered = [...new Set([...discoveryIds,...byId.keys()])].map(id => byId.get(id)).filter(Boolean);
-  const item = feature?.item || ordered[0];
-  $('shuffleHome').hidden = Boolean(feature) || ordered.length <= 1;
+  const candidates = homeCandidates();
+  const byId = new Map(candidates.map(item => [item.id,item]));
+  const activeIds = new Set(discoveryIds);
+  if (activeIds.size !== byId.size || candidates.some(item => !activeIds.has(item.id))) {
+    let last;
+    try { last = localStorage.getItem(homeLastKey); } catch {}
+    shuffleHome(candidates,shownHomeId || last);
+    if (byId.has(shownHomeId)) discoveryIds = [shownHomeId,...discoveryIds.filter(id => id !== shownHomeId)];
+  }
+  const item = byId.get(discoveryIds[0]);
+  if (item && item.id !== shownHomeId) {
+    shownHomeId = item.id;
+    try { localStorage.setItem(homeLastKey,item.id); } catch {}
+  }
+  const feature = featured?.item.id === item?.id ? featured : null;
+  $('shuffleHome').hidden = candidates.length <= 1;
+  if (featured?.kind === 'upcoming' && featured !== feature) {
+    const plan = element('button',t('次の予定')+' · '+displayTitle(featured.item));
+    plan.onclick = () => showHomeCard(featured.item);
+    quick.append(plan);
+    quick.hidden = false;
+  }
   $('homeHint').textContent = item ? '' : t('気になるリンクを保存して、次の予定を決めよう。');
   $('homeHint').hidden = Boolean(item);
   const homeLinks = $('homeLinks');
@@ -818,16 +851,7 @@ function renderHome() {
   } else if (item.travelMinutes != null) {
     button.append(element('small',travelLabel(item.travelMinutes)));
   }
-  button.onclick = () => {
-    type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
-    render();
-    const target = document.getElementById('entry-'+item.id);
-    if (target) {
-      target.dataset.highlight = '';
-      target.focus();
-      target.scrollIntoView({block:'center'});
-    }
-  };
+  button.onclick = () => showHomeCard(item);
   hero.append(button);
   if (feature?.kind === 'favorite') {
     const decide = element('button',t('行くに決める'),'primary home-decision');
@@ -835,6 +859,16 @@ function renderHome() {
     hero.append(decide);
   }
   homeLinks.append(hero);
+}
+function showHomeCard(item) {
+  type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
+  render();
+  const target = $('entry-'+item.id);
+  if (target) {
+    target.dataset.highlight = '';
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'center'});
+  }
 }
 $('visitedList').onclick = () => {
   type='おでかけ'; category='すべて'; visitFilter='visited'; selectedLabels.clear();
@@ -1733,10 +1767,12 @@ function displaySharedCard() {
 }
 window.addEventListener('hashchange',displaySharedCard);
 $('shuffleHome').onclick = () => {
-  const previous = discoveryIds.find(id => entries.some(item => item.id === id && (item.type !== 'おでかけ' || visitStatus(item) !== 'visited')));
-  shuffleHome();
-  if (previous) discoveryIds = discoveryIds.filter(id => id !== previous).concat(previous);
+  if (discoveryIds.length < 2) return;
+  discoveryIds.push(discoveryIds.shift());
   renderHome();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('homeLinks').animate([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
+  }
 };
 async function requestFamily(path, data = {}) {
   let session = localStorage.getItem(familySessionKey);
@@ -1904,7 +1940,7 @@ $('installApp').onclick=async()=>{
       : 'ブラウザのメニューでインストールを選びます。アプリ内ブラウザではSafariまたはChromeで開いてください。');
   $('installHelp').hidden=false;
 };
-shuffleHome(); applyLanguage(); setTheme();
+applyLanguage(); setTheme();
 $('installBanner').hidden=isInstalled();
 async function startFamily() {
   familyLoad = 'loading';
