@@ -34,6 +34,7 @@ function doPost(e) {
     try { input = JSON.parse(raw); } catch { fail_('invalid_request'); }
     if (!input || typeof input !== 'object' || Array.isArray(input)) fail_('invalid_request');
     if (input.action === 'preview') return reply_(previewMeta_(input.url));
+    if (input.action === 'state') return reply_(dispatch_(input, sheet_()));
     lock = LockService.getScriptLock();
     if (!lock.tryLock(5000)) fail_('busy');
     const result = dispatch_(input, sheet_());
