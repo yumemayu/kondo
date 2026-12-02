@@ -2082,8 +2082,8 @@ async function startFamily() {
   try {
     const snapshot = await requestFamily('/api/state');
     familyLoad = '';
-    if (snapshot.memberId) acceptFamily(snapshot);
-    else render();
+    acceptFamily(snapshot);
+    if (!snapshot.memberId) render();
     if (snapshot.memberId) animateListArrival();
     $('familyButton').hidden = false;
     if (location.hash.startsWith('#family=')) showFamilyDialog();
