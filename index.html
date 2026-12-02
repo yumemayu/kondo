@@ -1048,7 +1048,12 @@ function render(shuffleIdea = false) {
       : t('価格未入力');
   }
   const byDate = (a,b) => (visitFilter==='visited' ? (b.visitedOn||'').localeCompare(a.visitedOn||'') : 0) || b.added.localeCompare(a.added);
-  matches.sort($('sort').value==='votes' ? (a,b) => b.votes.length-a.votes.length || byDate(a,b) : byDate);
+  const sortByVotes = $('sort').value === 'votes';
+  const putVisitedLast = type === 'おでかけ' && visitFilter === 'all';
+  matches.sort((a,b) => {
+    const byVisit = putVisitedLast ? Number(visitStatus(a) === 'visited') - Number(visitStatus(b) === 'visited') : 0;
+    return byVisit || (sortByVotes ? b.votes.length-a.votes.length : 0) || byDate(a,b);
+  });
   if (visitFilter === 'visited' && type === 'おでかけ') {
     const months = new Map();
     for (const item of matches.sort(byDate)) {
