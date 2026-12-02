@@ -82,7 +82,7 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
       .filter(record=>record.data.kind==='card')
@@ -172,6 +172,7 @@ function cleanCard_(item, prior) {
     price:item.type==='ほしいもの'&&Number.isSafeInteger(item.price)&&item.price>=0&&item.price<=999999999?item.price:null,
     date:cleanDate_(item.date),added:prior?.added||new Date().toISOString(),
     imageUrl:cleanUrl_(item.imageUrl,true,true),
+    extraImageUrls:Array.isArray(item.extraImageUrls) ? item.extraImageUrls.slice(0,4).map(url=>cleanUrl_(url,true,true)).filter(Boolean) : prior?.extraImageUrls || [],
     titleEn:cardText_(item.titleEn,prior?.titleEn,120),
     noteJa:cardText_(item.noteJa,prior?.noteJa,500),
     noteEn:cardText_(item.noteEn,prior?.noteEn,500),
