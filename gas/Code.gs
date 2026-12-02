@@ -82,7 +82,7 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
       .filter(record=>record.data.kind==='card')
@@ -145,7 +145,13 @@ function dispatch_(input, sheet) {
     const votes=new Set(prior.votes);
     if (input.vote) votes.add(member.id);
     else votes.delete(member.id);
-    if (votes.size!==prior.votes.length) write_(sheet,records,{kind:'card',item:{...prior,votes:[...votes],lastWantedAt:input.vote && prior.type==='おでかけ' ? new Date().toISOString() : prior.lastWantedAt}},record);
+    const wantComments = {...prior.wantComments};
+    const hasComment = prior.type==='おでかけ' && typeof input.comment==='string';
+    if (!input.vote || hasComment) delete wantComments[member.id];
+    const comment = hasComment ? input.comment.trim().slice(0,120) : '';
+    if (input.vote && comment) wantComments[member.id] = {name:member.name || '',text:comment};
+    const newVote = input.vote && votes.size!==prior.votes.length;
+    if (votes.size!==prior.votes.length || hasComment) write_(sheet,records,{kind:'card',item:{...prior,votes:[...votes],wantComments,lastWantedAt:newVote && prior.type==='おでかけ' ? new Date().toISOString() : prior.lastWantedAt}},record);
   } else {
     if ((prior?.version??null)!==(input.item.version??null)) fail_('card_changed');
     if (!prior && records.filter(record=>record.data.kind==='card').length>=500) fail_('card_limit');
@@ -179,6 +185,7 @@ function cleanCard_(item, prior) {
     outingPlace:item.type==='おでかけ' ? cardText_(item.outingPlace,prior?.outingPlace,120) : '',
     travelMinutes:Number.isInteger(item.travelMinutes)&&item.travelMinutes>=0&&item.travelMinutes<=100000?item.travelMinutes:null,
     visitStatus:['candidate','planned','visited'].includes(item.visitStatus)?item.visitStatus:undefined,
+    wantComments:prior?.wantComments,
     lastWantedAt:prior?.lastWantedAt,
     visitedOn:cleanDate_(item.visitedOn),version:(prior?.version||0)+1,votes:prior?.votes||[]
   };
