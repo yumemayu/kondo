@@ -253,6 +253,16 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .home-links .photo-tools button { width:auto; padding:.4rem .7rem; text-align:center; }
 .home-photo-carousel { margin-bottom:.25rem; }
 .want-comments { padding-inline-start:1.25rem; margin:.65rem 0; overflow-wrap:anywhere; }
+.card .inside { padding:10px 12px 6px; }
+.card .inside h3 { margin:.2rem 0 .35rem; }
+.card .inside .row { gap:4px; margin:.25rem 0; }
+.card .inside .tag { padding:.15rem .45rem; }
+.card .inside .link-description,.card .inside .want-comments { margin:.35rem 0; }
+.card > .actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:4px 10px 8px; margin:auto 0 0; }
+.card > .actions > button,.card > .actions > a { min-height:44px; padding:4px 8px; font-size:.9rem; }
+.card > .actions > a { display:inline-flex; align-items:center; }
+.card .card-footer { gap:2px; padding:0; margin:0 0 0 auto; border:0; }
+.card .photo-tools { padding:0 .25rem; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -1438,7 +1448,8 @@ function card(item) {
       inside.append(cardPhotos(item,'social-card-media'));
     }
     if (state === 'visited') inside.append(visitDate);
-    inside.append(heading,cardNotes,tags,actions);
+    inside.append(heading,cardNotes);
+    if (tags.childElementCount) inside.append(tags);
     article.append(inside);
   } else {
     if (state === 'visited') inside.append(visitDate);
@@ -1446,7 +1457,7 @@ function card(item) {
     if (place) inside.append(place);
     inside.append(cardNotes);
     if (!note && item.description) inside.append(element('p',item.description,'muted link-description'));
-    inside.append(tags,actions);
+    if (tags.childElementCount) inside.append(tags);
     article.append(cardPhotos(item),inside);
   }
   const comments = item.type === 'おでかけ' ? Object.values(item.wantComments || {}) : [];
@@ -1455,7 +1466,8 @@ function card(item) {
     for (const comment of comments) notes.append(element('li',comment.name ? comment.name+' · '+comment.text : comment.text));
     inside.append(notes);
   }
-  article.append(footer);
+  actions.append(footer);
+  article.append(actions);
   return article;
 }
 let wantCommentTarget;
