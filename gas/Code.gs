@@ -82,7 +82,7 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,
+  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
       .filter(record=>record.data.kind==='card')
@@ -161,6 +161,9 @@ function cleanUrl_(value, optional=false, httpsOnly=false) {
   return value;
 }
 function cleanDate_(value) { return typeof value==='string'&&/^\d{4}-\d\d-\d\d$/.test(value)?value:''; }
+function cardText_(value, previous, limit) {
+  return typeof value === 'string' ? value.trim().slice(0,limit) : previous || '';
+}
 function cleanCard_(item, prior) {
   if (typeof item.title!=='string'||!item.title.trim()||!Object.hasOwn(GROUPS,item.type)||!GROUPS[item.type].includes(item.category)) fail_('invalid_card');
   return {
@@ -169,6 +172,9 @@ function cleanCard_(item, prior) {
     price:item.type==='ほしいもの'&&Number.isSafeInteger(item.price)&&item.price>=0&&item.price<=999999999?item.price:null,
     date:cleanDate_(item.date),added:prior?.added||new Date().toISOString(),
     imageUrl:cleanUrl_(item.imageUrl,true,true),
+    titleEn:cardText_(item.titleEn,prior?.titleEn,120),
+    noteJa:cardText_(item.noteJa,prior?.noteJa,500),
+    noteEn:cardText_(item.noteEn,prior?.noteEn,500),
     travelMinutes:Number.isInteger(item.travelMinutes)&&item.travelMinutes>=0&&item.travelMinutes<=100000?item.travelMinutes:null,
     visitStatus:['candidate','planned','visited'].includes(item.visitStatus)?item.visitStatus:undefined,
     visitedOn:cleanDate_(item.visitedOn),version:(prior?.version||0)+1,votes:prior?.votes||[]
