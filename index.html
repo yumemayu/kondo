@@ -250,6 +250,8 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .visit-date { display:flex; flex-wrap:wrap; align-items:baseline; gap:.35rem .6rem; margin:0 0 .65rem; padding:.55rem .75rem; background:#f1e8fb; color:#4b3267; border-radius:.7rem; }
 .visit-date time { font-size:clamp(1.25rem,4.8vw,1.65rem); font-weight:800; line-height:1.25; }
 .outing-place { margin:.35rem 0 .65rem; font-weight:650; overflow-wrap:anywhere; }
+.home-links .photo-tools button { width:auto; padding:.4rem .7rem; text-align:center; }
+.home-photo-carousel { margin-bottom:.25rem; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -262,7 +264,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <div class="save-toast" id="saveToast" role="status" aria-atomic="true"></div>
 <main id="main">
 <section class="home-panel" id="homePanel" aria-labelledby="homeTitle" hidden>
-<div class="home-heading"><h2 id="homeTitle">こんど、どうする？</h2><button id="shuffleHome">入れ替え</button></div>
+<div class="home-heading"><h2 id="homeTitle">こんど、どうする？</h2><button id="shuffleHome">シャッフル</button></div>
 <p class="muted" id="englishIntro" lang="en" hidden>Save places to go, things to buy, and ideas to try. Pick what’s next together.</p>
 <p class="muted" id="homeHint"></p>
 <div class="home-links" id="homeLinks"></div>
@@ -448,7 +450,7 @@ const english = {
   "ほかの人がこのカードを編集しました。カードを開き直してください。": "Someone edited this card. Close and reopen it before editing again.",
   "こんどの家族スペースに招待しました": "Join our Next Together family space",
   "表示言語": "Language",
-  "入れ替え": "Shuffle",
+  "シャッフル": "Shuffle",
   "家から何分？（任意）": "Minutes from home (optional)",
   "英語タイトル（任意）": "English title (optional)",
   "日本語メモ（任意）": "Japanese note (optional)",
@@ -774,6 +776,10 @@ function chip(text, active, action) {
 const homeLastKey = 'kondo:last-home-pick';
 let discoveryIds = [];
 let shownHomeId;
+let homeActivitySignature;
+function homeActivity(item) {
+  return Math.max(Date.parse(item.added) || 0,Date.parse(item.lastWantedAt) || 0);
+}
 function homeCandidates() {
   const today = todayInJapan();
   return entries.filter(item => item.type !== 'おでかけ' ||
@@ -785,6 +791,10 @@ function shuffleHome(items, previous) {
     const j = Math.floor(Math.random() * (i + 1));
     [discoveryIds[i],discoveryIds[j]] = [discoveryIds[j],discoveryIds[i]];
   }
+  const cutoff = Date.now()-7*24*60*60*1000;
+  const recentIds = new Set(items.filter(item => homeActivity(item) >= cutoff)
+    .sort((a,b) => homeActivity(b)-homeActivity(a)).slice(0,5).map(item => item.id));
+  discoveryIds.sort((a,b) => Number(recentIds.has(b))-Number(recentIds.has(a)));
   if (discoveryIds.length > 1 && discoveryIds[0] === previous) discoveryIds.push(discoveryIds.shift());
 }
 function travelLabel(minutes) {
@@ -822,8 +832,9 @@ function renderHome() {
   }
   const candidates = homeCandidates();
   const byId = new Map(candidates.map(item => [item.id,item]));
-  const activeIds = new Set(discoveryIds);
-  if (activeIds.size !== byId.size || candidates.some(item => !activeIds.has(item.id))) {
+  const signature = JSON.stringify(candidates.map(item => [item.id,homeActivity(item)]));
+  if (signature !== homeActivitySignature) {
+    homeActivitySignature = signature;
     let last;
     try { last = localStorage.getItem(homeLastKey); } catch {}
     shuffleHome(candidates,shownHomeId || last);
@@ -849,7 +860,9 @@ function renderHome() {
   if (!item) return;
   const hero = element('div','','home-hero');
   const button = element('button','');
-  button.append(makeCover(item,'home-cover'),element('strong',displayTitle(item)));
+  if (item.imageUrl && item.extraImageUrls?.length) hero.append(cardPhotos(item,'home-photo-carousel'));
+  else button.append(makeCover(item,'home-cover'));
+  button.append(element('strong',displayTitle(item)));
   if (feature?.kind === 'upcoming') {
     button.append(element('small',t('次の予定')+' · '+(item.date || t('日程未定'))));
   } else if (feature?.kind === 'favorite') {
@@ -1307,7 +1320,8 @@ function card(item) {
       return;
     }
     const votes = item.votes.includes(person) ? item.votes.filter(vote => vote!==person) : [...item.votes,person];
-    commit(entries.map(entry => entry.id===item.id ? {...entry,votes} : entry),t('投票を更新しました'));
+    const lastWantedAt = item.type === 'おでかけ' && !item.votes.includes(person) ? new Date().toISOString() : item.lastWantedAt;
+    commit(entries.map(entry => entry.id===item.id ? {...entry,votes,lastWantedAt} : entry),t('投票を更新しました'));
   }));
   if (state) {
     if (state !== 'visited') {
