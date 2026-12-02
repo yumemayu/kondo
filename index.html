@@ -229,7 +229,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .social-card-media img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; }
 .social-card-media iframe { display:block; width:100%; height:290px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
 .photo-carousel { min-width:0; flex-shrink:0; }
-.photo-track { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
+.photo-track { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; touch-action:pan-y pinch-zoom; }
 .photo-track::-webkit-scrollbar { display:none; }
 .photo-slide { flex:0 0 100%; min-width:0; scroll-snap-align:start; }
 .photo-slide > button { display:block; width:100%; padding:0; border:0; border-radius:0; }
@@ -247,6 +247,8 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .editor-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
 .editor-heading h3 { margin:0; }
 .editor-heading .card-delete { min-height:44px; }
+.visit-date { display:flex; flex-wrap:wrap; align-items:baseline; gap:.35rem .6rem; margin:0 0 .65rem; padding:.55rem .75rem; background:#f1e8fb; color:#4b3267; border-radius:.7rem; }
+.visit-date time { font-size:clamp(1.25rem,4.8vw,1.65rem); font-weight:800; line-height:1.25; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -1109,7 +1111,7 @@ function photoCarousel(item, photos, album = false, className = '') {
   const track = element('div','','photo-track');
   let current = 0;
   const move = index => {
-    current = Math.max(0,Math.min(index,photos.length-1));
+    current = (index+photos.length)%photos.length;
     track.scrollTo({left:current*track.clientWidth});
     updateControls();
   };
@@ -1142,11 +1144,34 @@ function photoCarousel(item, photos, album = false, className = '') {
   const count = element('span','','photo-count');
   function updateControls() {
     count.textContent = (current+1)+' / '+photos.length;
-    previous.disabled = current === 0;
-    next.disabled = current === photos.length-1;
   }
   previous.onclick = () => move(current-1);
   next.onclick = () => move(current+1);
+  let touchStart;
+  let swiped = false;
+  track.addEventListener('pointerdown',event => {
+    swiped = false;
+    if (event.pointerType !== 'touch' || !event.isPrimary || photos.length < 2) return;
+    touchStart = {id:event.pointerId,x:event.clientX,y:event.clientY};
+  });
+  track.addEventListener('pointercancel',event => {
+    if (touchStart?.id === event.pointerId) touchStart = undefined;
+  });
+  track.addEventListener('pointerup',event => {
+    if (touchStart?.id !== event.pointerId) return;
+    const dx = event.clientX-touchStart.x;
+    const dy = event.clientY-touchStart.y;
+    touchStart = undefined;
+    if (Math.abs(dx) < 32 || Math.abs(dx) <= Math.abs(dy)) return;
+    swiped = true;
+    move(current+(dx < 0 ? 1 : -1));
+  });
+  track.addEventListener('click',event => {
+    if (!swiped || event.detail === 0) return;
+    swiped = false;
+    event.preventDefault();
+    event.stopPropagation();
+  },true);
   track.addEventListener('scroll',() => {
     if (!track.clientWidth) return;
     current = Math.max(0,Math.min(photos.length-1,Math.round(track.scrollLeft/track.clientWidth)));
@@ -1252,9 +1277,19 @@ function card(item) {
   const meta = element('small',t(item.category)+' · ');
   meta.append(added);
   const state = item.type === 'おでかけ' ? visitStatus(item) : null;
-  if (state === 'visited') meta.append(' · '+t('行った')+' '+item.visitedOn);
-  else if (state === 'planned') meta.append(' · '+t('行く予定')+' '+(item.date || t('日程未定')));
-  else if (item.date) meta.append(' · '+t('予定')+' '+item.date);
+  const visitDate = element('div','','visit-date');
+  if (state === 'visited') {
+    const date = new Date(item.visitedOn+'T00:00:00Z');
+    const knownDate = /^\d{4}-\d{2}-\d{2}$/.test(item.visitedOn || '') && Number.isFinite(date.getTime());
+    const dateText = knownDate
+      ? new Intl.DateTimeFormat(language,{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}).format(date)
+      : t('日付未設定');
+    const stamp = element(knownDate ? 'time' : 'strong',dateText);
+    if (knownDate) stamp.dateTime = item.visitedOn;
+    visitDate.append(element('small',t('行った')),stamp);
+  }
+  if (state === 'planned') meta.append(' · '+t('行く予定')+' '+(item.date || t('日程未定')));
+  else if (state !== 'visited' && item.date) meta.append(' · '+t('予定')+' '+item.date);
   if (item.type==='おでかけ' && item.travelMinutes != null) meta.append(' · '+travelLabel(item.travelMinutes));
   if (item.type==='ほしいもの' && Number.isSafeInteger(item.price)) meta.append(' · '+yen(item.price));
   if (!item.url) meta.append(' · '+t('サンプル'));
@@ -1359,9 +1394,11 @@ function card(item) {
     } else {
       inside.append(cardPhotos(item,'social-card-media'));
     }
+    if (state === 'visited') inside.append(visitDate);
     inside.append(heading,cardNotes,tags,actions);
     article.append(inside);
   } else {
+    if (state === 'visited') inside.append(visitDate);
     inside.append(meta,title);
     inside.append(cardNotes);
     if (!note && item.description) inside.append(element('p',item.description,'muted link-description'));
