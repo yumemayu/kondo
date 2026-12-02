@@ -252,6 +252,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .outing-place { margin:.35rem 0 .65rem; font-weight:650; overflow-wrap:anywhere; }
 .home-links .photo-tools button { width:auto; padding:.4rem .7rem; text-align:center; }
 .home-photo-carousel { margin-bottom:.25rem; }
+.want-comments { padding-inline-start:1.25rem; margin:.65rem 0; overflow-wrap:anywhere; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -320,6 +321,12 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <p id="error" role="alert"></p>
 <div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary">保存する</button></div>
 </form></dialog>
+<dialog id="wantCommentDialog" aria-labelledby="wantCommentHeading">
+<form id="wantCommentForm"><h3 id="wantCommentHeading">行きたい理由</h3>
+<label>ひとこと（任意） <input id="wantCommentText" maxlength="120"></label>
+<p id="wantCommentStatus" role="status"></p>
+<div class="row"><button type="button" id="cancelWantComment">キャンセル</button><button class="primary">保存する</button></div></form>
+</dialog>
 <dialog id="photoAlbum" aria-labelledby="photoAlbumTitle">
 <div class="row"><h3 id="photoAlbumTitle"></h3><button type="button" id="closePhotoAlbum" autofocus>閉じる</button></div>
 <div id="photoAlbumContent"></div>
@@ -475,6 +482,10 @@ const english = {
   "写真5のURL": "Photo 5 URL",
   "場所（任意）": "Location (optional)",
   "文京区、箱根、上野駅": "Bunkyo, Hakone, Ueno Station",
+  "行きたい理由": "Why I want to go",
+  "ひとこと（任意）": "Short comment (optional)",
+  "ひとことを書く": "Add a comment",
+  "ひとことを編集": "Edit my comment",
   "写真のURL（任意）": "Photo URL (optional)",
   "写真には https の画像URLを入力してください。": "Enter an HTTPS image URL for the photo.",
   "家から": "From home",
@@ -1321,8 +1332,15 @@ function card(item) {
     }
     const votes = item.votes.includes(person) ? item.votes.filter(vote => vote!==person) : [...item.votes,person];
     const lastWantedAt = item.type === 'おでかけ' && !item.votes.includes(person) ? new Date().toISOString() : item.lastWantedAt;
-    commit(entries.map(entry => entry.id===item.id ? {...entry,votes,lastWantedAt} : entry),t('投票を更新しました'));
+    const wantComments = {...item.wantComments};
+    if (!votes.includes(person)) delete wantComments[person];
+    commit(entries.map(entry => entry.id===item.id ? {...entry,votes,lastWantedAt,wantComments} : entry),t('投票を更新しました'));
   }));
+  if (state === 'candidate' && item.votes.includes(person) && (!family || family.supportsWantComments)) {
+    const comment = element('button',t(item.wantComments?.[person] ? 'ひとことを編集' : 'ひとことを書く'));
+    comment.onclick = () => openWantComment(item,person);
+    actions.append(comment);
+  }
   if (state) {
     if (state !== 'visited') {
       const plan = element('button',state === 'planned' ? t('予定を変更') : t('行くに決める'));
@@ -1426,9 +1444,44 @@ function card(item) {
     inside.append(tags,actions);
     article.append(cardPhotos(item),inside);
   }
+  const comments = item.type === 'おでかけ' ? Object.values(item.wantComments || {}) : [];
+  if (comments.length) {
+    const notes = element('ul','','want-comments');
+    for (const comment of comments) notes.append(element('li',comment.name ? comment.name+' · '+comment.text : comment.text));
+    inside.append(notes);
+  }
   article.append(footer);
   return article;
 }
+let wantCommentTarget;
+function openWantComment(item,person) {
+  wantCommentTarget = {id:item.id,person};
+  $('wantCommentText').value = item.wantComments?.[person]?.text || '';
+  $('wantCommentStatus').textContent = '';
+  $('wantCommentDialog').showModal();
+}
+$('cancelWantComment').onclick = () => $('wantCommentDialog').close();
+$('wantCommentForm').onsubmit = async event => {
+  event.preventDefault();
+  const {id,person} = wantCommentTarget;
+  const item = entries.find(entry => entry.id === id);
+  if (!item?.votes.includes(person)) return;
+  const button = event.submitter;
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const comment = $('wantCommentText').value.trim();
+    const wantComments = {...item.wantComments};
+    if (comment) wantComments[person] = {name:person,text:comment};
+    else delete wantComments[person];
+    const message = t('変更を保存しました');
+    const saved = family
+      ? await familyMutation('/api/vote',{id,vote:true,comment},message)
+      : await commit(entries.map(entry => entry.id===id ? {...entry,wantComments} : entry),message);
+    if (saved) $('wantCommentDialog').close();
+    else $('wantCommentStatus').textContent = t('接続できませんでした。時間をおいて再度お試しください。');
+  } finally { button.disabled = false; }
+};
 async function commit(next, message) {
   if (family) return familyMutation('/api/card',{item:next.find(item=>!entries.includes(item))},message);
   const previous = entries;
@@ -1932,7 +1985,7 @@ $('copyInvite').onclick = async () => {
   catch { input.focus(); input.select(); }
 };
 async function refreshFamily() {
-  if (familyBusy || document.visibilityState==='hidden' || $('editor').open || $('visitDialog').open || $('pastDialog').open || $('photoAlbum').open) return;
+  if (familyBusy || document.visibilityState==='hidden' || $('editor').open || $('visitDialog').open || $('pastDialog').open || $('photoAlbum').open || $('wantCommentDialog').open) return;
   familyBusy=true;
   try {
     const snapshot=await requestFamily('/api/state');
