@@ -209,7 +209,7 @@ function cleanDate_(value) { return typeof value==='string'&&/^\d{4}-\d\d-\d\d$/
 function cardText_(value, previous, limit) {
   return typeof value === 'string' ? value.trim().slice(0,limit) : previous || '';
 }
-const OUTING_POINTS_ = {"海外旅行":12,"国内宿泊":5,"実家泊":4,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
+const OUTING_POINTS_ = {"海外旅行":12,"国内宿泊":5,"実家泊":3,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
 function wishlistBudgetPoints(price) {
   if (!Number.isSafeInteger(price) || price < 0 || price > 999999999) return null;
   return [[1000,1],[3000,2],[10000,3],[30000,5],[50000,8]].find(([limit]) => price <= limit)?.[1] ?? 10;
