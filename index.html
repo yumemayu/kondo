@@ -336,6 +336,34 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .plan-slot select { flex:1 1 13rem; min-width:0; }
 .month-points[data-goal] { background:#dff2de; color:#164924; }
 #regularOutingField input { width:auto; }
+
+/* A small, printable-style reward card shared by the dashboard and archive. */
+.stamp-paper.rally-ticket {
+  padding:clamp(12px,3vw,22px);
+  border:2px solid #e8cbe1;
+  border-radius:22px;
+  background:
+    radial-gradient(circle,#f0d8e9 1px,transparent 1.5px) 0 0/15px 15px,
+    linear-gradient(135deg,#fff7fb,#fffcf1 65%,#f0fbfa);
+  box-shadow:0 4px 0 #eddce9,inset 0 0 0 4px #fff9;
+}
+.rally-ticket .rally-heading { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
+.rally-ticket .rally-heading strong { border-radius:999px; padding:5px 11px; background:#fff; color:#542d69; }
+.rally-ticket .stamp-rally { grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(8px,2.5vw,14px); max-width:360px; margin:14px auto 3px; }
+.rally-ticket .rally-stamp { position:relative; border:2px dashed #b594c4; background:#ffffffde; box-shadow:0 2px 0 #ead9eb; color:#674675; font-size:clamp(.9rem,4vw,1.3rem); }
+.rally-ticket .rally-stamp[data-state="planned"] { background:#eee1fa; border-color:#a580bc; border-style:solid; }
+.rally-ticket .rally-stamp[data-state="actual"] { background:var(--stamp-paper); border:2px solid var(--stamp-ink); box-shadow:inset 0 0 0 3px #fff,0 3px 0 #e8d7e8; color:var(--stamp-ink); }
+.rally-stamp:nth-child(4n+1) { --stamp-paper:#ffe1e9; --stamp-ink:#9c355f; }
+.rally-stamp:nth-child(4n+2) { --stamp-paper:#deefff; --stamp-ink:#29598e; }
+.rally-stamp:nth-child(4n+3) { --stamp-paper:#fff0b9; --stamp-ink:#865512; }
+.rally-stamp:nth-child(4n) { --stamp-paper:#d9f2e6; --stamp-ink:#256453; }
+.rally-ticket .stamp-art { font-size:clamp(1.15rem,6vw,2rem); line-height:1; }
+.rally-stamp[data-state="planned"] .stamp-art { opacity:.52; filter:saturate(.45); }
+.rally-ticket .stamp-number { position:absolute; bottom:-4px; right:-3px; display:grid; place-items:center; width:1.25rem; height:1.25rem; border-radius:50%; border:1px solid currentColor; background:#fff; font-size:.67rem; }
+.rally-ticket .rally-goal { background:#ffe6ef; border:1px solid #d995ae; border-radius:999px; padding:3px 9px; }
+@media (prefers-reduced-motion:no-preference) { .rally-ticket .rally-goal { animation:rally-celebrate .43s ease-out both; } }
+@keyframes rally-celebrate { from { transform:scale(.7) rotate(-8deg); } to { transform:scale(1); } }
+
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -1069,15 +1097,21 @@ function renderMonthDashboard(today) {
   $('monthDashboard').replaceChildren(...sections);
 }
 function rallyProgress(actual,total) {
-  const summary = element('div',null,'stamp-paper');
+  const summary = element('div',null,'stamp-paper rally-ticket');
+  const heading = element('div',null,'rally-heading');
   const actualLabel = t('実績')+' '+actual+'pt / '+t('目標')+' 8pt';
-  summary.append(element('strong',actualLabel));
-  if (actual >= 8) summary.append(element('span','❁ '+t('目標達成'),'rally-goal'));
+  heading.append(element('strong',actualLabel));
+  if (actual >= 8) heading.append(element('span','✿ '+t('目標達成'),'rally-goal'));
+  summary.append(heading);
   const stamps = element('div',null,'stamp-rally');
   stamps.setAttribute('aria-hidden','true');
-  for (let n=1; n<=8; n++) {
-    const stamp = element('span',n<=actual ? '★' : n,'rally-stamp');
+  const motifs = ['🐰','🐻','🐱','🐥','🐼','🦊','🐨','🌈'];
+  for (const [index,motif] of motifs.entries()) {
+    const n = index + 1;
+    const stamp = element('span',null,'rally-stamp');
     stamp.dataset.state = n<=actual ? 'actual' : n<=total ? 'planned' : 'empty';
+    stamp.append(element('span',n<=Math.max(actual,total) ? motif : '✧','stamp-art'),
+      element('span',n,'stamp-number'));
     stamps.append(stamp);
   }
   summary.append(stamps);
