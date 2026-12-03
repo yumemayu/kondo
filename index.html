@@ -97,7 +97,7 @@ dialog[open] { animation: dialog-enter .2s ease-out; }
 .home-panel { margin: 0 0 24px; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); border-radius: 22px; background: #ffffffed; box-shadow: 0 12px 24px -21px #2939558a; }
 .stamp-paper { position:relative; border:2px dashed #d4badf; border-radius:18px; background:#fffcf7 radial-gradient(#e9dbe9 1px,transparent 1px) 0 0/14px 14px; padding:14px; }
 .stamp-paper .stamp-rally { max-width:440px; }
-.month-dashboard .stamp-paper { padding:14px; }
+.month-dashboard .stamp-paper { padding:14px; background:#fffcf7 radial-gradient(#e9dbe9 1px,transparent 1px) 0 0/14px 14px; border:2px dashed #d4badf; }
 #rallyArchive .stamp-paper { margin:12px 0; }
 #planSlots { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:10px; margin-block:12px; }
 #planSlots .plan-category { margin:0; min-width:0; padding:12px; border-radius:16px; }
@@ -2079,7 +2079,7 @@ function renderMonthlyPlan() {
       picks.push('');
       planDirty = true;
       renderMonthlyPlan();
-      $('planSlots').querySelector('[data-category="'+category+'"] select:last-of-type')?.focus();
+      $('planSlots').querySelector('[data-category="'+category+'"] .plan-slot:last-child select')?.focus();
     };
     row.dataset.category = category;
     row.append(add);
