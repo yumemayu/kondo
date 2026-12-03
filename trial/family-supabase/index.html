@@ -1,0 +1,2933 @@
+<!doctype html>
+<html lang="ja" data-family="on">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f4ecff">
+
+<link rel="apple-touch-icon" href="../../icon-180.png">
+<title>こんど｜Supabase検証版</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2260%22%20height%3D%2260%22%20rx%3D%2216%22%20fill%3D%22%23e4d8fa%22%2F%3E%3Cg%20stroke%3D%22%23432f63%22%20stroke-width%3D%223.3%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%2213%22%20y%3D%2217%22%20width%3D%2238%22%20height%3D%2234%22%20rx%3D%228%22%20fill%3D%22%23fff9fc%22%2F%3E%3Cpath%20d%3D%22M14%2027h36M23%2013v8m18-8v8%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M32%2045c-2.9-2.8-9.3-6.5-6.2-10.5%201.7-2.2%204.5-1.6%206.2.4%201.7-2%204.5-2.6%206.2-.4%203.1%204-3.3%207.7-6.2%2010.5Z%22%20fill%3D%22%23f7a9c5%22%20stroke-width%3D%222.3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+<style>
+:root{color-scheme:only light;--accent:#ddd3fa;--accent-text:#412a68;--ink:#181a21;--line:#e8e1f1;--paper:#faf7fd;font:15px system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--paper);color:var(--ink)}button,input,select{font:inherit}button{cursor:pointer}button,a,input,select{border-radius:10px}button{background:white;border:1px solid var(--line);color:inherit;padding:.62rem .85rem}button[aria-pressed=true],.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}a{color:var(--accent-text)}header{background:white;border-bottom:1px solid var(--line)}.bar,main{max-width:1040px;margin:auto;padding:16px 24px}.bar,.row,.actions{display:flex;align-items:center;gap:8px}.bar h1{margin:0 auto 0 0;font-size:1.45rem}h1 span{color:var(--accent-text)}main{padding-top:35px;min-height:90vh}h2{font-size:2.1rem;letter-spacing:-.05em;margin:20px 0 8px}p{line-height:1.5}.muted,small{color:#565d70}.row{flex-wrap:wrap}.filters{margin:18px 0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,275px),1fr));gap:16px}.card{background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden}.cover{height:100px;background:#edf0fa;color:#344274;display:grid;place-items:center;font-size:2.4rem}.inside{padding:16px}.inside h3{margin:6px 0 12px;overflow-wrap:anywhere}.actions{flex-wrap:wrap;margin-top:14px}.tag{background:#eff1f6;padding:3px 8px;border-radius:12px;font-size:.82rem}.tools{justify-content:space-between;margin:14px 0}select,input{background:white;border:1px solid #cdd2df;color:inherit;padding:9px;max-width:100%}dialog{background:#fff;color:var(--ink);width:min(460px,calc(100% - 24px));border:1px solid var(--line);border-radius:18px;padding:22px}dialog::backdrop{background:rgba(87,98,127,.16)}form label{display:grid;gap:5px;margin:12px 0}form h3{margin-top:0}.status{min-height:1.5em}.empty{padding:24px;background:white;border:1px dashed #b6bed1;border-radius:12px}.stripes{background-image:repeating-linear-gradient(135deg,transparent 0 12px,#e8ebf6 12px 13px)}@media(max-width:480px){.bar,main{padding-left:13px;padding-right:13px}.bar button{padding:.58rem}.tools{align-items:start}}
+
+header { box-shadow: 0 3px 16px #26335b0b; position: relative; z-index: 1; }
+main { background-color: var(--paper); }
+h2 { font-size: clamp(2.1rem, 5vw, 2.75rem); }
+.grid { gap: 22px; }
+.card {
+  border-radius: 20px;
+  box-shadow: 0 2px 5px #242e4910, 0 10px 26px -16px #29395565;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.cover {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 18% 12%, #fff, transparent 58%), linear-gradient(145deg,#eaf0ff,#dbe5fa);
+}
+.cover-art {
+  position: absolute; inset: 0; display: grid; align-content: center; justify-items: center;
+  gap: 8px; padding: 12px 16px; color: var(--cover-ink);
+  background: radial-gradient(circle, currentColor 1px, transparent 1.5px) 0 0 / 23px 23px;
+}
+.cover-art::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(135deg, #ffffff6b, transparent 45%, #ffffff45);
+}
+.cover-icon, .cover-title { position: relative; background: var(--cover-paper); }
+.cover-icon {
+  display: grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 32%;
+  font-size: clamp(1.3rem, 4vw, 2.4rem); font-weight: 700; line-height: 1;
+  box-shadow: 0 4px 10px #22222215;
+}
+.cover-title {
+  border-radius: 8px; padding: 3px 8px; text-align: center; font-size: clamp(.72rem, 2.4vw, 1.05rem);
+  font-weight: 700; line-height: 1.35; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.cover-photo .cover-art { visibility: hidden; }
+.cover-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 -30px 34px -28px #17213845;
+  pointer-events: none;
+}
+.cover.product-cover img { object-fit:contain; background:#fff; }
+.cover img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .45s ease; }
+.inside { padding: 17px 18px 19px; }
+.inside h3 { font-size: 1.2rem; line-height: 1.35; }
+button { transition: transform .12s ease, box-shadow .18s ease, background-color .18s ease; }
+button:active { transform: translateY(1px) scale(.97); }
+.primary { box-shadow: 0 4px 10px color-mix(in srgb, var(--accent) 22%, transparent); }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+dialog { box-shadow: 0 22px 60px #19213a33; }
+dialog[open] { animation: dialog-enter .2s ease-out; }
+@keyframes dialog-enter {
+  from { opacity: 0; transform: translateY(8px) scale(.99); }
+  to { opacity: 1; transform: none; }
+}
+.video-card { align-self: start; }
+.video-card .inside { padding: 14px; }
+.video-heading { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; align-items: start; }
+.video-heading h3 { margin: 2px 0 6px; font-size: 1rem; }
+.video-mark {
+  width: 42px;
+  height: 42px;
+  font-size: .9rem;
+  border-radius: 11px;
+}
+.video-card .actions { margin-top: 10px; }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover { transform: translateY(-3px); box-shadow: 0 4px 9px #242e4912, 0 18px 30px -16px #29395565; }
+  .card:hover .cover img { transform: scale(1.035); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .cover img, button { transition: none; }
+  .card:hover, .card:hover .cover img, button:active { transform: none; }
+  dialog[open] { animation: none; }
+}
+#shareDialog textarea { width: 100%; min-height: 110px; resize: vertical; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; background: #f6f7fb; color: var(--ink); }
+#shareLine { display: inline-block; background: #087a3f; color: white; padding: .62rem .85rem; text-decoration: none; }
+#shareLine[hidden] { display: none; }
+@media(max-width:480px) { .bar { flex-wrap: wrap; } }
+.home-panel { margin: 0 0 24px; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); border-radius: 22px; background: #ffffffed; box-shadow: 0 12px 24px -21px #2939558a; }
+.stamp-paper { position:relative; border:2px dashed #d4badf; border-radius:18px; background:#fffcf7 radial-gradient(#e9dbe9 1px,transparent 1px) 0 0/14px 14px; padding:14px; }
+.stamp-paper .stamp-rally { max-width:440px; }
+.month-dashboard .stamp-paper { padding:14px; background:#fffcf7 radial-gradient(#e9dbe9 1px,transparent 1px) 0 0/14px 14px; border:2px dashed #d4badf; }
+#rallyArchive .stamp-paper { margin:12px 0; }
+#planSlots { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:10px; margin-block:12px; }
+#planSlots .plan-category { margin:0; min-width:0; padding:12px; border-radius:16px; }
+.plan-category h4 { color:var(--ink-tier); margin:0 0 8px; }
+.plan-add { min-height:44px; width:100%; font-weight:750; color:var(--ink-tier); border-color:var(--rim); }
+.plan-slot { margin-top:8px; padding:6px; border-radius:10px; background:#fff; }
+.plan-slot select { width:100%; min-width:0; }
+#specialPlan summary { cursor:pointer; padding:8px 0; }
+#specialPlan { grid-column:1/-1; }
+.rally-history { width:min(620px,calc(100% - 2rem)); }
+.rally-history li { margin-block:.45rem; }
+.rally-album { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:10px; }
+.rally-album button { display:grid; gap:6px; overflow:hidden; padding:0 0 8px; text-align:left; }
+.rally-album .cover { aspect-ratio:4/3; width:100%; border-radius:0; }
+.rally-album strong,.rally-album small { padding-inline:8px; overflow-wrap:anywhere; }
+.month-dashboard { display:grid; gap:22px; padding:12px 0 0; }
+.month-dashboard section { position:relative; padding:18px 14px 14px; border:1px solid #e9dfed; border-radius:17px; background:#fff; color:#37274a; box-shadow:0 4px 0 #e9dfed; min-width:0; }
+.month-dashboard section::before { content:""; position:absolute; top:-8px; left:calc(50% - 37px); width:74px; height:16px; transform:rotate(-5deg); background:repeating-linear-gradient(45deg,#d8c4f3 0 5px,#e9dbfa 5px 10px); opacity:.9; pointer-events:none; }
+.month-dashboard h3,.home-shuffle h3 { margin:0 0 8px; font-size:1rem; }
+.month-dashboard p { margin:.35rem 0; }
+.plan-stickers { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+.plan-sticker[data-trading] { border-width:1px; border-radius:1rem; padding:.2rem .55rem; color:var(--ink-tier); font-size:.83rem; box-shadow:none; }
+.stamp-rally { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(3px,1vw,8px); max-width:370px; margin:10px 0; }
+.rally-stamp { display:grid; place-items:center; aspect-ratio:1; border:1px dashed #aa96bf; border-radius:50%; background:#fbf7ff; color:#655476; font-size:clamp(.72rem,2.6vw,1rem); font-weight:750; }
+.rally-stamp[data-state="planned"] { border:1px solid #bd9edd; background:#e9d9f8; color:#624378; }
+.rally-stamp[data-state="actual"] { border:1px solid #69459a; background:#69459a; color:#fff; box-shadow:inset 0 0 0 2px #bba1da; }
+.rally-goal { display:inline-block; margin-inline-start:.5rem; color:#9a365f; font-weight:800; }
+.sort-control { display:flex; justify-content:flex-end; margin:8px 0; }
+.sort-control label { max-width:100%; }
+
+.home-shuffle { margin-top:16px; padding-top:12px; border-top:1px solid var(--line); }
+.home-shuffle .home-cover { aspect-ratio: 3/1; }
+.home-shuffle .home-photo-carousel img { max-height:150px; object-fit:cover; }
+.home-shuffle .home-links .home-chip { display:inline-block; padding:.15rem .55rem; margin:.25rem .25rem .45rem; border-radius:1rem; background:#eee6fa; color:#422a60; }
+.home-panel h2 { margin: 0 0 12px; }
+.home-panel p { margin: 0 0 12px; }
+.home-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px),1fr)); gap: 8px; }
+.home-links button { display: grid; gap: 3px; text-align: left; overflow-wrap: anywhere; }
+.home-links small { font-size: .8rem; }
+.dots { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2244%22%20height%3D%2244%22%20viewBox%3D%220%200%2044%2044%22%3E%3Cpath%20fill%3D%22%23a37762%22%20fill-opacity%3D%22.31%22%20transform%3D%22translate%2813.6%2013.6%29%20scale%28.7%29%22%20d%3D%22M12%208.4c2.1-.2%203.7%201.4%203.6%203.5.1%202-1.5%203.6-3.6%203.7-2.1.1-3.7-1.4-3.6-3.5-.1-2.1%201.5-3.6%203.6-3.7Z%22%2F%3E%3C%2Fsvg%3E"); background-size: 44px 44px; }
+.ribbons {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='68' viewBox='0 0 76 68'%3E%3Cg fill='%23f3d9ed' fill-opacity='.65' stroke='%23ca8cb8' stroke-opacity='.52' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M36 32c-19-16-21 5-2 4l-5 9 7-3 2-6 4 7 6 1-6-9c19 2 13-17-3-3Z'/%3E%3Crect x='35' y='31' width='6' height='6' rx='2'/%3E%3C/g%3E%3Ccircle cx='8' cy='11' r='1.2' fill='%23db99be' opacity='.44'/%3E%3Ccircle cx='65' cy='54' r='1.2' fill='%23db99be' opacity='.44'/%3E%3C/svg%3E");
+}
+.save-toast {
+  position:fixed; inset:auto 12px max(84px, calc(env(safe-area-inset-bottom) + 72px)); z-index:20;
+  width:max-content; max-width:calc(100% - 24px); margin-inline:auto; pointer-events:none;
+}
+.save-feedback {
+  display:flex; align-items:center; gap:9px; padding:10px 15px; border:1px solid #c9e5d7;
+  border-radius:16px; background:#effbf4; color:#235c45; font-weight:700; box-shadow:0 5px 16px #245e4224;
+  animation:save-arrive .24s ease-out both;
+}
+.save-feedback::before {
+  content:"✓" / ""; flex:none; display:grid; place-items:center; width:24px; height:24px;
+  border-radius:50%; background:#2b684e; color:white;
+  animation:save-check .28s .04s ease-out both;
+}
+.card.just-saved { animation:save-card .7s ease-out; }
+@keyframes save-arrive { from { opacity:0; transform:translateY(8px); } }
+@keyframes save-check { from { transform:scale(.55); } 70% { transform:scale(1.12); } }
+@keyframes save-card { from { box-shadow:0 0 0 7px #9fddbc90; } }
+@media (prefers-reduced-motion:reduce) {
+  .save-feedback,.save-feedback::before,.card.just-saved { animation:none; }
+}
+.card[data-highlight] { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+[hidden] { display: none !important; }
+#familyLoad { padding:1.2rem 0; }
+#familyLoad[data-loading] { text-align:center; }
+.loading-deck { position:relative; width:5rem; height:4rem; margin:0 auto .6rem; }
+.loading-deck span { position:absolute; display:grid; place-items:center; inset:.35rem .65rem; border:1px solid #e3d7f1; border-radius:.8rem; box-shadow:0 .25rem .5rem #4833601c; }
+.loading-deck span:first-child { background:#e3daf5; transform:rotate(-13deg) translateX(-.45rem); animation:deck-back 1.55s ease-in-out infinite; }
+.loading-deck span:last-child { background:#fff6fb; color:#9e4970; font-size:1.7rem; transform:rotate(9deg) translateX(.35rem); animation:deck-front 1.55s ease-in-out infinite; }
+.family-placeholder { min-height:9rem; border-radius:1.25rem; background:linear-gradient(110deg,#f1ebfa 24%,#faf6fc 48%,#e6e9f8 76%); background-size:220% 100%; animation:loading-glow 2.2s ease-in-out infinite; }
+.family-placeholder:nth-child(2) { animation-delay:.18s; }
+#tabs button,.add-link { transition:transform .16s ease-out; }
+#tabs button:active,.add-link:active { transform:scale(.96); }
+@keyframes deck-back { 50% { transform:rotate(-19deg) translate(-.7rem,-.35rem); } }
+@keyframes deck-front { 50% { transform:rotate(15deg) translate(.65rem,-.55rem); } }
+@keyframes loading-glow { to { background-position:100% 0; } }
+@media (prefers-reduced-motion:reduce) {
+  .loading-deck span,.family-placeholder { animation:none !important; }
+  #tabs button,.add-link { transition:none; }
+  #tabs button:active,.add-link:active { transform:none; }
+}
+.bar h1 { display:flex; align-items:center; gap:8px; }
+.app-icon { width:36px; height:36px; flex:none; }
+main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+.add-link {
+  position: fixed; z-index: 2;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+  padding: 13px 18px; border-radius: 999px; font-weight: 700;
+  box-shadow: 0 5px 17px #432f633d;
+}
+.home-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
+.home-heading h2 { margin:0; }
+.home-heading button { flex:none; }
+.home-links { grid-template-columns: repeat(2,minmax(0,1fr)); gap:10px; }
+.home-links button { display:block; width:100%; padding:0; overflow:hidden; }
+.home-links strong { display:block; padding:8px 10px; }
+.home-links small { display:block; padding:0 10px 9px; }
+.home-links { grid-template-columns: minmax(0,1fr); }
+.home-hero { width: min(100%, 560px); margin-inline: auto; }
+.home-links .home-decision { width: auto; margin-top: 10px; padding: 9px 14px; }
+.home-cover { aspect-ratio: 16/9; font-size:1.7rem; }
+@media(max-width:480px) {
+  .add-link { right:50%; transform:translateX(50%); min-width:min(240px,calc(100% - 32px)); }
+  .add-link:active { transform:translateX(50%) scale(.97); }
+  .home-heading h2 { font-size:1.55rem; }
+  .home-links strong { font-size:.86rem; }
+}
+.home-history { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:16px; }
+.home-history button { min-height:44px; padding:9px 14px; border-radius:999px; background:#f8edff; color:#53376e; border:1px solid #e8d7f4; box-shadow:0 3px 0 #e8d7f4; font-weight:700; }
+.home-history button + button { background:#fff0f3; color:#793f58; border-color:#f3d9e1; box-shadow:0 3px 0 #f3d9e1; }
+#visitedList::before { content:"♡"; margin-inline-end:7px; }
+#recordPast::before { content:"✎"; margin-inline-end:7px; }
+#ideaPick { margin:0 0 16px; padding:14px; border:1px solid var(--line); border-radius:18px; background:#fff; }
+.idea-pick-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.idea-pick-actions h3 { margin:0; }
+#ideaPick .idea-open { display:block; width:100%; max-width:360px; padding:0; overflow:hidden; text-align:left; }
+.idea-open strong { display:block; padding:8px 12px; }
+#activeFilters { margin:0 0 12px; align-items:center; }
+#activeFilterText { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; flex:1; }
+#activeFilters button { flex:none; }
+#homeQuick { margin-top:12px; justify-content:center; }
+#previewSaved[hidden] { display:none; }
+#previewOriginal { display:inline-flex; min-height:44px; align-items:center; padding:6px 12px; border-radius:12px; background:var(--accent); color:var(--accent-text); font-weight:700; }
+.editor-categories { border:0; margin:0; padding:0; min-width:0; }
+.editor-categories legend { padding:0; margin-bottom:6px; }
+#editorCategoryButtons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+#editorCategoryButtons button { min-height:44px; padding:6px; font-size:.92rem; }
+#editorCategoryButtons button[aria-pressed="true"] { border-color:var(--accent-text); font-weight:700; }
+#editorCategoryButtons button[aria-pressed="true"]::before { content:"✓ " / ""; }
+#listFilters { margin:12px 0; }
+#listFilters summary { cursor:pointer; padding:9px 13px; width:fit-content; border:1px solid var(--line); border-radius:12px; background:#fff; font-weight:700; }
+#categories { margin-top:8px; }
+#tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 20px; }
+#tabs button { display:grid; justify-items:center; align-content:center; gap:4px; min-height:70px; padding:8px 4px; border-radius:16px; font-size:clamp(.86rem,3.5vw,1.1rem); font-weight:750; background:#f0ebff; color:#523e73; border:2px solid transparent; }
+#tabs button:nth-child(2) { background:#ffedf4; color:#793f58; }
+#tabs button:nth-child(3) { background:#e8f6ee; color:#29604b; }
+#tabs button[aria-pressed="true"] { border-color:currentColor; box-shadow:0 3px 0 #30224524; }
+#tabs button::before { content:"✈︎" / ""; font-size:1.25em; line-height:1; }
+#tabs button:nth-child(2)::before { content:"♡" / ""; }
+#tabs button:nth-child(3)::before { content:"✦" / ""; }
+.card-delete { color:#982f50; margin-inline-start:auto; }
+.card { display:flex; flex-direction:column; }
+.card > .cover { flex-shrink:0; }
+.card-footer { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:auto; padding:10px 14px; border-top:1px solid var(--line); }
+.card-footer .card-icon { display:inline-grid; place-items:center; width:44px; min-height:44px; padding:0; border-radius:12px; }
+.card-icon svg { width:20px; height:20px; }
+
+#budgetTotal { font-weight:700; }
+.visit-month { grid-column:1 / -1; min-width:0; }
+.visit-month h3 { margin:0 0 12px; }
+
+#editorDetails { margin: 14px 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+#editorDetails summary { cursor: pointer; font-weight: 600; color: var(--accent-text); }
+#editForm .row .primary { flex: 1; }
+#installBanner { margin: 14px auto 0; width: min(calc(100% - 28px), 1004px); padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--paper); display:flex; flex-wrap: wrap; align-items:center; gap:8px; }
+#installBanner > div { flex: 1; min-width: 120px; }
+#installApp { min-height:44px; font-weight:700; }
+#installHelp { flex-basis:100%; margin:0; }
+#previewFrame iframe { display:block; width:100%; height:min(470px, 54dvh); border:0; }
+.social-card-media { margin:0 0 12px; }
+.link-description { overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.social-card-media img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; }
+.social-card-media iframe { display:block; width:100%; height:290px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
+.photo-carousel { min-width:0; flex-shrink:0; }
+.photo-track { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; touch-action:pan-y pinch-zoom; }
+.photo-track::-webkit-scrollbar { display:none; }
+.photo-slide { flex:0 0 100%; min-width:0; scroll-snap-align:start; }
+.photo-slide > button { display:block; width:100%; padding:0; border:0; border-radius:0; }
+.photo-tools { display:flex; justify-content:center; align-items:center; gap:.5rem; padding:.4rem; }
+.photo-tools button { min-width:2.75rem; min-height:2.75rem; }
+.photo-count { min-width:3.2rem; text-align:center; font-variant-numeric:tabular-nums; }
+#photoAlbum { width:min(840px,94vw); max-width:none; }
+#photoAlbum .photo-slide img { display:block; width:100%; height:min(58vh,620px); object-fit:contain; }
+#photoAlbum .photo-slide p { padding:1rem; text-align:center; }
+#tabs { gap:clamp(8px,2vw,15px); }
+#tabs button { min-height:86px; border:1px solid currentColor; box-shadow:0 4px 0 #30224535,0 7px 12px #30224515; text-align:center; }
+#tabs button[aria-pressed="true"] { outline:2px solid currentColor; outline-offset:-4px; }
+#tabs button:active { box-shadow:0 1px 0 #30224535; }
+#tabs button::before { display:grid; place-items:center; width:1.7em; height:1.7em; border-radius:.6em; background:#ffffffb8; }
+.editor-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.editor-heading h3 { margin:0; }
+.editor-heading .card-delete { min-height:44px; }
+.visit-date { display:flex; flex-wrap:wrap; align-items:baseline; gap:.35rem .6rem; margin:0 0 .65rem; padding:.55rem .75rem; background:#f1e8fb; color:#4b3267; border-radius:.7rem; }
+.visit-date time { font-size:clamp(1.25rem,4.8vw,1.65rem); font-weight:800; line-height:1.25; }
+.outing-place { margin:.35rem 0 .65rem; font-weight:650; overflow-wrap:anywhere; }
+.home-links .photo-tools button { width:auto; padding:.4rem .7rem; text-align:center; }
+.home-photo-carousel { margin-bottom:.25rem; }
+.want-comments { padding-inline-start:1.25rem; margin:.65rem 0; overflow-wrap:anywhere; }
+.card .inside { padding:10px 12px 6px; }
+.card .inside h3 { margin:.2rem 0 .35rem; }
+.card .inside .row { gap:4px; margin:.25rem 0; }
+.card .inside .tag { padding:.15rem .45rem; }
+.card .inside .link-description,.card .inside .want-comments { margin:.35rem 0; }
+.card > .actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:4px 10px 8px; margin:auto 0 0; }
+.card > .actions > button,.card > .actions > a { min-height:44px; padding:4px 8px; font-size:.9rem; }
+.card > .actions > a { display:inline-flex; align-items:center; }
+.card .card-footer { gap:2px; padding:0; margin:0 0 0 auto; border:0; }
+.card .photo-tools { padding:0 .25rem; }
+.home-card-actions { margin-top:.5rem; gap:.4rem; }
+.home-links .home-card-actions button { width:auto; min-height:44px; margin:0; padding:.4rem .75rem; text-align:center; }
+.home-vote[aria-pressed="true"] { color:#84234d; background:#ffe1ed; border-color:currentColor; }
+[data-trading] { --rim:#73a6db; --rim-light:#b9dffd; --ink-tier:#204e80; border:5px solid transparent; background:linear-gradient(var(--card,#fffdf9),var(--card,#fffdf9)) padding-box,linear-gradient(137deg,var(--rim-light),var(--rim) 55%,var(--rim-light)) border-box; }
+[data-trading="gold"] { --rim:#c99813; --rim-light:#ffe899; --ink-tier:#5a3900; box-shadow:0 6px 22px #916b2038; }
+[data-trading="orange"] { --rim:#d67527; --rim-light:#ffd3a6; --ink-tier:#79360b; }
+[data-trading="purple"] { --rim:#8956b3; --rim-light:#e4c9f7; --ink-tier:#593379; }
+[data-trading="teal"] { --rim:#249984; --rim-light:#a0e4d2; --ink-tier:#125748; }
+[data-trading="green"] { --rim:#75a94b; --rim-light:#d8efb7; --ink-tier:#365c16; }
+#editorCategoryButtons .category-pick[data-trading], #add[data-trading] {
+  border-width:2px;
+  background:linear-gradient(145deg,#fff,var(--rim-light)) padding-box,linear-gradient(135deg,var(--rim-light),var(--rim)) border-box;
+  color:var(--ink-tier);
+}
+#editorCategoryButtons .category-pick { display:flex; align-items:center; justify-content:space-between; gap:.35rem; min-height:56px; padding:.45rem .55rem; text-align:left; }
+#editorCategoryButtons .category-pick[aria-pressed="true"] { outline:2px solid currentColor; outline-offset:-4px; }
+#editorCategoryButtons .category-pick[aria-pressed="true"]::before { content:none; }
+.category-pick-label { min-width:0; overflow-wrap:anywhere; }
+.category-pick[aria-pressed="true"] .category-pick-label::before { content:"✓ " / ""; }
+.pick-points { flex:none; display:grid; place-items:center; min-width:2rem; min-height:2rem; padding:0 .25rem; border:1px solid var(--rim); border-radius:100px; background:#fff; color:var(--ink-tier); font-size:.73rem; font-weight:800; white-space:nowrap; }
+#add { display:flex; align-items:center; justify-content:center; gap:.55rem; border-radius:16px; }
+.add-card-icon { display:grid; place-items:center; width:1.15rem; height:1.35rem; border:1.5px solid currentColor; border-radius:.25rem; box-shadow:2px 2px 0 currentColor; font-weight:800; line-height:1; }
+.trading-photo { position:relative; min-width:0; }
+.trading-category,.trading-points { position:absolute; top:.55rem; z-index:1; pointer-events:none; }
+.trading-category { left:.55rem; padding:.25rem .55rem; border-radius:1rem; color:#fff; background:#222e; font-size:.8rem; }
+.trading-points { right:.55rem; display:grid; place-items:center; width:3.15rem; aspect-ratio:1; border:2px solid white; border-radius:50%; background:linear-gradient(135deg,var(--rim-light),var(--rim)); color:#141414; box-shadow:0 2px 7px #0005; font-size:.88rem; }
+.trading-stars { color:var(--ink-tier); font-size:.8rem; }
+.month-points { width:fit-content; background:#efe5fb; color:#422a60; border-radius:1rem; padding:.45rem .85rem; font-weight:750; }
+#monthlyPlanDialog { width:min(680px,calc(100vw - 28px)); }
+.plan-category { min-width:0; padding:.45rem .7rem; margin:.4rem 0; border:1px solid var(--line); border-radius:.7rem; }
+.plan-category > label { display:flex; align-items:center; gap:.65rem; margin:0; }
+.plan-category select { min-height:42px; width:auto; max-width:100%; }
+.plan-slot { margin:.35rem 0; }
+.plan-slot select { flex:1 1 13rem; min-width:0; }
+.month-points[data-goal] { background:#dff2de; color:#164924; }
+#regularOutingField input { width:auto; }
+
+/* A small, printable-style reward card shared by the dashboard and archive. */
+.stamp-paper.rally-ticket {
+  padding:clamp(12px,3vw,22px);
+  border:2px solid #e8cbe1;
+  border-radius:22px;
+  background:
+    radial-gradient(circle,#f0d8e9 1px,transparent 1.5px) 0 0/15px 15px,
+    linear-gradient(135deg,#fff7fb,#fffcf1 65%,#f0fbfa);
+  box-shadow:0 4px 0 #eddce9,inset 0 0 0 4px #fff9;
+}
+.rally-ticket .rally-heading { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
+.rally-ticket .rally-heading strong { border-radius:999px; padding:5px 11px; background:#fff; color:#542d69; }
+.rally-ticket .stamp-rally { grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(8px,2.5vw,14px); max-width:360px; margin:14px auto 3px; }
+.rally-ticket .rally-stamp { position:relative; border:2px dashed #b594c4; background:#ffffffde; box-shadow:0 2px 0 #ead9eb; color:#674675; font-size:clamp(.9rem,4vw,1.3rem); }
+.rally-ticket .rally-stamp[data-state="planned"] { background:#eee1fa; border-color:#a580bc; border-style:solid; }
+.rally-ticket .rally-stamp[data-state="actual"] { background:var(--stamp-paper); border:2px solid var(--stamp-ink); box-shadow:inset 0 0 0 3px #fff,0 3px 0 #e8d7e8; color:var(--stamp-ink); }
+.rally-stamp:nth-child(4n+1) { --stamp-paper:#ffe1e9; --stamp-ink:#9c355f; }
+.rally-stamp:nth-child(4n+2) { --stamp-paper:#deefff; --stamp-ink:#29598e; }
+.rally-stamp:nth-child(4n+3) { --stamp-paper:#fff0b9; --stamp-ink:#865512; }
+.rally-stamp:nth-child(4n) { --stamp-paper:#d9f2e6; --stamp-ink:#256453; }
+.rally-ticket .stamp-art { font-size:clamp(1.15rem,6vw,2rem); line-height:1; }
+.rally-stamp[data-state="planned"] .stamp-art { opacity:.52; filter:saturate(.45); }
+.rally-ticket .stamp-number { position:absolute; bottom:-4px; right:-3px; display:grid; place-items:center; width:1.25rem; height:1.25rem; border-radius:50%; border:1px solid currentColor; background:#fff; font-size:.67rem; }
+.rally-ticket .rally-goal { background:#ffe6ef; border:1px solid #d995ae; border-radius:999px; padding:3px 9px; }
+@media (prefers-reduced-motion:no-preference) { .rally-ticket .rally-goal { animation:rally-celebrate .43s ease-out both; } }
+@keyframes rally-celebrate { from { transform:scale(.7) rotate(-8deg); } to { transform:scale(1); } }
+
+#homePanel { padding:10px 12px; margin-bottom:10px; }
+.home-history { margin-top:6px; justify-content:flex-start; gap:6px; }
+dialog.home-shuffle { width:min(560px,calc(100% - 24px)); margin:auto; padding:14px; }
+dialog.home-shuffle form { margin-top:10px; }
+.menu-card-button:not([hidden]) { display:inline-flex; align-items:center; gap:.35rem; white-space:nowrap; }
+.menu-icon { display:grid; place-items:center; width:1.55rem; height:1.55rem; flex:none; border-radius:.55rem; background:#ede2fb; font-size:.92rem; line-height:1; }
+#openStampCard .menu-icon { background:#ffe5ee; }
+.preferences-actions { margin-top:12px; }
+#planOverview:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:8px; margin-block:12px; }
+.plan-mini[data-trading] { display:grid; grid-template-columns:76px minmax(0,1fr); align-items:start; gap:9px; border-width:2px; border-radius:14px; padding:6px; }
+.plan-mini .cover { width:100%; aspect-ratio:1; height:auto; min-height:0; }
+.plan-mini .cover-title { display:none; }
+.plan-mini-copy { display:grid; gap:3px; overflow-wrap:anywhere; }
+.plan-mini-copy small { color:var(--ink-tier); }
+.plan-mini-copy button { justify-self:start; padding:4px 8px; }
+#planEditor > summary { cursor:pointer; padding:8px 0; }
+</style>
+<header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="openMonthlyPlan" class="menu-card-button" type="button" aria-haspopup="dialog" hidden><span class="menu-icon" aria-hidden="true">🗓️</span><span>今月のプラン</span></button><button id="openStampCard" class="menu-card-button" type="button" aria-haspopup="dialog" hidden><span class="menu-icon" aria-hidden="true">🌸</span><span>スタンプカード</span></button><button id="settings">設定</button></div></header>
+<section id="installBanner" aria-labelledby="installHeading" hidden>
+  <div><strong id="installHeading">こんどをインストール</strong></div>
+  <button id="installApp" class="primary">インストール</button>
+  <button id="dismissInstall" aria-label="閉じる">×</button>
+  <p id="installHelp" role="status" hidden></p>
+</section>
+<button class="primary add-link" id="add">＋ カードを追加</button>
+<div class="save-toast" id="saveToast" role="status" aria-atomic="true"></div>
+<main id="main">
+<div id="homePanel" hidden>
+<div class="home-history">
+  <button id="visitedList">行ったリスト</button>
+  <button id="recordPast">過去のおでかけを記録</button>
+</div>
+</div>
+<nav class="row" id="tabs" aria-label="リスト"></nav>
+<div class="row"><h2 id="heading"></h2><button id="openShuffle" type="button" aria-haspopup="dialog" hidden>🎲 シャッフル</button><button id="backHome" hidden>ホーム</button><button id="shareList">このリストを共有</button></div>
+<section id="familyLoad" hidden><div class="loading-deck" id="loadingDeck" aria-hidden="true" hidden><span></span><span>♡</span></div><p role="status" id="familyLoadText"></p><button id="retryFamilyLoad" hidden>再読み込み</button>
+<div id="familySkeleton" class="grid" aria-hidden="true"><div class="family-placeholder"></div><div class="family-placeholder"></div></div></section>
+<p id="budgetTotal" role="status" hidden></p>
+<details id="listFilters">
+<summary id="listFiltersTitle">絞り込み・並び替え</summary>
+<div class="row filters" id="categories" aria-label="カテゴリ"></div>
+<div class="row filters" id="visitFilters" aria-label="おでかけの状態"></div>
+<div class="row" id="labels" aria-label="ラベル"></div>
+<div class="row tools"><label>投票する人 <select id="person"><option value="わたし">わたし</option><option value="家族1">家族1</option><option value="家族2">家族2</option><option value="家族3">家族3</option></select></label></div>
+</details>
+<div class="row" id="activeFilters" hidden><span id="activeFilterText"></span><button id="clearFilters">条件を解除</button></div>
+<div class="status muted" role="status" id="status"></div>
+<section id="ideaPick" aria-label="こんど試してみる？" hidden></section>
+<div class="sort-control" id="sortControl"><label>並び順 <select id="sort" name="listSort"><option value="recent">追加した順（新しい順）</option><option value="ends">終了日が近い順</option><option value="points">ptが大きい順</option><option value="votes">行きたいが多い順</option></select></label></div>
+<section class="grid" id="cards" aria-label="保存したリンク"></section>
+</main>
+<dialog id="shuffleDialog" class="home-shuffle" aria-labelledby="shuffleTitle"><div class="home-heading"><h3 id="shuffleTitle">こんど、どうする？</h3><button id="shuffleHome">シャッフル</button></div>
+<p class="muted" id="englishIntro" lang="en" hidden>Save places to go, things to buy, and ideas to try. Pick what’s next together.</p>
+<p class="muted" id="homeHint"></p>
+<div class="home-links" id="homeLinks"></div>
+<div class="row" id="homeQuick" hidden></div>
+<form method="dialog"><button>閉じる</button></form>
+</dialog>
+<dialog id="rallyHistory" class="rally-history" aria-labelledby="rallyHistoryTitle">
+<h2 id="rallyHistoryTitle">スタンプカード</h2>
+<label>対象月 <select id="rallyMonth"></select></label>
+<div id="rallyArchive"></div>
+<form method="dialog"><button>閉じる</button></form>
+</dialog>
+<dialog id="monthlyPlanDialog" aria-labelledby="monthlyPlanTitle">
+<h3 id="monthlyPlanTitle">月のおでかけ計画</h3>
+<label>対象月 <input id="planMonth" type="month"></label>
+<p class="month-points" id="planTotals" role="status"></p>
+<section id="planOverview" aria-label="予定のカード" hidden></section>
+<details id="planEditor"><summary>計画を編集</summary><div id="planSlots"></div></details>
+<p id="planNotice" role="status"></p>
+<div class="row"><button type="button" id="closePlan">閉じる</button><button type="button" class="primary" id="savePlan">計画を保存</button></div>
+</dialog>
+<dialog id="editor"><form id="editForm"><div class="editor-heading"><h3 id="editTitle">リンクを追加</h3><button type="button" id="deleteCard" class="card-delete" hidden>カードを削除</button></div>
+<label>リスト <select name="type"></select></label>
+<fieldset class="editor-categories">
+<legend>カテゴリ</legend>
+<select name="category" hidden></select>
+<div id="editorCategoryButtons"></div>
+</fieldset>
+<label id="newCardPoints" hidden>初期ポイント <input id="initialCardPoints" type="number" min="0" max="100" step="1"></label>
+<button type="button" class="primary" id="editorNext">次へ</button>
+<div id="editorContent">
+<label>リンク（任意） <input name="url" placeholder="https://…" inputmode="url"></label>
+<p id="source" class="muted"></p>
+<button id="editorPreview" type="button" hidden>投稿をプレビュー</button>
+<label>タイトル（任意） <input name="title" maxlength="120"></label>
+<details id="editorDetails">
+<summary>詳細を追加</summary>
+<div id="cardLanguageFields" hidden>
+<label>英語タイトル（任意） <input name="titleEn" lang="en" maxlength="120"></label>
+<label>日本語メモ（任意） <input name="noteJa" lang="ja" maxlength="500"></label>
+<label>英語メモ（任意） <input name="noteEn" lang="en" maxlength="500"></label>
+</div>
+<div id="editorPhotoSuggestion" hidden>
+  <button id="findEditorPhoto" type="button">画像候補を探す</button>
+  <p id="editorPhotoStatus" role="status"></p>
+  <div id="editorPhotoChoice" hidden>
+    <img id="editorPhotoImage" alt="" referrerpolicy="no-referrer" style="display:block;max-width:100%;max-height:180px;border-radius:12px;margin-bottom:8px">
+    <button id="useEditorPhoto" type="button">この画像を使う</button>
+  </div>
+</div>
+<label id="privatePhotoFile" hidden>端末から写真を追加（JPEG・PNG・WebP、2MBまで） <input name="privatePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label>写真のURL（任意） <input name="imageUrl" inputmode="url" maxlength="2500" placeholder="https://…"></label>
+<details id="extraPhotoFields" hidden><summary>写真を追加（最大5枚）</summary><label>写真2のURL <input name="imageUrl2" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真3のURL <input name="imageUrl3" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真4のURL <input name="imageUrl4" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真5のURL <input name="imageUrl5" inputmode="url" maxlength="2500" placeholder="https://…"></label></details>
+<label>ラベル（任意・読点またはカンマ区切り） <input name="labels" placeholder="プール付き、温泉"></label>
+<label>予定日（任意） <input name="date" type="date"></label>
+<label id="endsOnField" hidden>終了日（任意） <input name="endsOn" type="date" max="9999-12-31"></label>
+<label id="priceField" hidden>金額（円・任意） <input name="price" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
+<label id="outingPlaceField" hidden>場所（任意） <input name="outingPlace" maxlength="120" placeholder="文京区、箱根、上野駅"></label>
+<label id="wishlistPointsField" hidden>買いものポイント <input name="wishlistPoints" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="自動"></label>
+<label id="outingPointsField" hidden>おでかけポイント <input name="points" type="number" min="0" max="100" step="1" inputmode="numeric"></label>
+<label id="regularOutingField" hidden><input name="regular" type="checkbox"> 定番</label>
+<label id="travelField">家から何分？（任意） <input name="travelMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="30"></label>
+</details>
+</div>
+<p id="error" role="alert"></p>
+<div class="row"><button type="button" id="cancel">キャンセル</button><button class="primary" id="editorSave">保存する</button></div>
+</form></dialog>
+<dialog id="wantCommentDialog" aria-labelledby="wantCommentHeading">
+<form id="wantCommentForm"><h3 id="wantCommentHeading">行きたい理由</h3>
+<label>ひとこと（任意） <input id="wantCommentText" maxlength="120"></label>
+<p id="wantCommentStatus" role="status"></p>
+<div class="row"><button type="button" id="cancelWantComment">キャンセル</button><button class="primary">保存する</button></div></form>
+</dialog>
+<dialog id="photoAlbum" aria-labelledby="photoAlbumTitle">
+<div class="row"><h3 id="photoAlbumTitle"></h3><button type="button" id="closePhotoAlbum" autofocus>閉じる</button></div>
+<div id="photoAlbumContent"></div>
+</dialog>
+<dialog id="preferences"><form id="prefsForm" method="dialog"><h3>設定</h3>
+<label>表示言語 <select id="language" aria-label="表示言語 / Language"><option value="ja">日本語</option><option value="en">English</option></select></label>
+<label>アクセント色 <select name="color"><option value="lavender">ラベンダー</option><option value="pink">パウダーピンク</option><option value="blue">ベビーブルー</option><option value="mint">ミント</option></select></label>
+<label>背景の柄 <select name="pattern"><option value="">無地</option><option value="dots">ドット</option><option value="ribbons">リボン</option><option value="stripes">斜線</option></select></label>
+<div class="row preferences-actions"><button id="familyButton" type="button" aria-haspopup="dialog" hidden>家族スペース</button><button class="primary">完了</button></div></form></dialog>
+<dialog id="shareDialog" aria-labelledby="shareHeading">
+  <h3 id="shareHeading">LINEで送る</h3>
+  <p class="muted" id="shareHint"></p>
+  <label for="shareText">送る内容</label>
+  <textarea id="shareText" readonly></textarea>
+  <div class="row"><a id="shareLine" target="_blank" rel="noopener noreferrer">LINEで送る</a><button id="copyShare">コピー</button><button id="closeShare">閉じる</button></div>
+  <p class="muted" id="shareStatus" role="status"></p>
+</dialog>
+<dialog id="visitDialog" aria-labelledby="visitTitle"><form id="visitForm">
+<h3 id="visitTitle"></h3>
+<label><span id="visitDateLabel"></span><input id="visitDate" type="date"></label>
+<p role="alert" id="visitError"></p>
+<div class="row"><button type="button" id="cancelVisit">キャンセル</button><button type="button" id="resetVisit">候補に戻す</button><button class="primary">保存する</button></div>
+</form></dialog>
+<dialog id="familyDialog" aria-labelledby="familyTitle">
+<h3 id="familyTitle">家族スペース</h3>
+<p class="muted" id="familyHint"></p>
+<label id="joinNameField" hidden>ニックネーム <input id="joinName" maxlength="30" autocomplete="nickname"></label>
+<p id="memberNames" hidden></p>
+<label id="setupField">初回セットアップコード <input id="setupCode" type="password" autocomplete="off"></label>
+<div class="row"><button id="createFamily">家族スペースを作る</button><button id="joinFamily" hidden>招待を承認する</button><button id="makeInvite" hidden>家族を招待する</button><button id="sharePage" type="button">ページを共有</button><button id="closeFamily">閉じる</button></div>
+<label id="inviteResult" hidden>招待リンク <input id="inviteLink" readonly><button id="copyInvite">コピー</button><a id="lineInvite" target="_blank" rel="noopener noreferrer">LINEで送る</a></label>
+<div class="row"><button id="makeTransfer" hidden>Safariに引き継ぐ</button><button id="acceptTransfer" hidden>このブラウザに引き継ぐ</button></div>
+<label id="transferResult" hidden>引き継ぎリンク <input id="transferLink" readonly><button id="copyTransfer">コピー</button></label>
+<p id="familyNotice" role="status"></p>
+</dialog>
+<dialog id="pastDialog" aria-labelledby="pastTitle"><form id="pastForm">
+<h3 id="pastTitle">過去のおでかけを記録</h3>
+<button type="button" id="openPastList">行ったリストを見る</button>
+<label>場所の名前 <input id="pastPlace" required maxlength="120"></label>
+<label>行った日 <input id="pastDate" type="date" required></label>
+<label>カテゴリ <select id="pastCategory"></select></label>
+<p id="pastError" role="alert"></p>
+<div class="row"><button type="button" id="pastCancel">キャンセル</button><button class="primary">保存する</button></div>
+</form></dialog>
+<dialog id="postPreview" aria-labelledby="postPreviewTitle">
+<h3 id="postPreviewTitle">投稿のプレビュー</h3>
+<p id="previewSaved" class="save-feedback" role="status" hidden>リンクを保存しました。</p>
+<div id="previewFrame"></div>
+<p class="muted">表示されない場合は元の投稿を開いてください。</p>
+<div class="row"><a id="previewOriginal" target="_blank" rel="noopener noreferrer">元の投稿を開く</a><button id="closePreview">閉じる</button></div>
+</dialog>
+<script>
+const groups = {
+  おでかけ: ['旅行','公園','買い物','カフェ・ごはん','イベント','未分類'],
+  ほしいもの: ['服・小物','おもちゃ','暮らし','未分類'],
+  アイディア: ['レシピ','工作','おうち遊び','未分類']
+};
+function wishlistBudgetPoints(price) {
+  if (!Number.isSafeInteger(price) || price < 0 || price > 999999999) return null;
+  return [[1000,1],[3000,2],[10000,3],[30000,5],[50000,8]].find(([limit]) => price <= limit)?.[1] ?? 10;
+}
+function wishlistPointsEnabled() { return !family || Boolean(family.supportsWishlistPoints); }
+const pointsCategories = ["海外旅行","国内宿泊","実家泊","日帰り遠出","体験","近場イベント・施設","近場の公園","買い物","カフェ・ごはん","未分類"];
+const tradingTiers = {'海外旅行':['gold',3],'国内宿泊':['blue',2],'実家泊':['orange',2],'日帰り遠出':['purple',1],'体験':['teal',1],'近場イベント・施設':['teal',1],'近場の公園':['green',1]};
+const MONTHLY_POINT_GOAL = 10;
+const outingPoints = {"海外旅行":12,"国内宿泊":5,"実家泊":3,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
+function pointsEnabled() { return !family || Boolean(family.supportsOutingPoints); }
+function pointsFor(item) { return item.points ?? (item.type === 'ほしいもの' ? wishlistBudgetPoints(item.price) : outingPoints[item.category]) ?? 0; }
+function rallyRecordDate(item) {
+  if (item.type === 'おでかけ' && visitStatus(item) === 'visited') return item.visitedOn || '';
+  if (wishlistPointsEnabled() && item.type === 'ほしいもの') return item.purchasedOn || '';
+  return '';
+}
+function monthlyActual(month) {
+  return entries.reduce((total,item) => total + (rallyRecordDate(item).startsWith(month+'-') ? pointsFor(item) : 0),0);
+}
+const baseOutingCategories = [...groups['おでかけ']];
+function setOutingCategories(expanded, artActivity) {
+  const categories = [...baseOutingCategories];
+  if (expanded) categories.splice(categories.indexOf('公園')+1,0,'プレイグラウンド','室内施設');
+  if (artActivity) categories.splice(categories.indexOf('イベント'),0,'美術館','アクティビティ');
+  groups['おでかけ'] = categories;
+}
+groups['おでかけ'] = pointsCategories;
+const voteWords = {おでかけ:'行きたい',ほしいもの:'ほしい',アイディア:'やってみたい'};
+const $ = id => document.getElementById(id);
+const english = {
+  '美術館':'Art museums',
+  'アクティビティ':'Activities',
+  '保存中…':'Saving…',
+  '登録しました':'Added to your list',
+  '商品画像を取得':'Fetch product image',
+  '商品画像を取得できませんでした。':'Product image could not be retrieved.',
+  '商品画像を保存しました':'Product image saved',
+  '商品画像を保存できませんでした。':'Product image could not be saved.',
+  'オーナーとして参加中':'Joined as owner',
+  '家族メンバーとして参加中':'Joined as a family member',
+  '家族への招待は、オーナーの「家族スペース」から送れます。':'To invite family, open Family Space as the owner.',
+  '近くのおでかけ候補':'Nearby outing idea',
+  '条件を解除':'Clear filters',
+  '＋ このカテゴリに追加':'＋ Add to this category',
+  'リンクを保存しました。':'Link saved.',
+  '「こんど」を開く':'Open Next Together',
+  'こんど試してみる？':'Try this next?',
+  'もう1つ見る':'Show another idea',
+  'プレイグラウンド':'Playgrounds',
+  '室内施設':'Indoor venues',
+  '絞り込み・並び替え':'Filter and sort',
+  '追加した順（新しい順）':'Recently added',
+  '終了日が近い順':'Ending soonest',
+  'ptが大きい順':'Highest points',
+  '行きたいが多い順':'Most votes',
+  'カードを削除':'Delete card',
+  'このカードを削除しますか？':'Delete this card?',
+  'カードを削除しました':'Card deleted',
+  'カードを削除できませんでした。':'Could not delete the card.',
+  'みんなの行きたい第1位': 'Top family pick',
+  "こんどをインストール":"Install Next Together",
+  "インストール":"Install",
+  "共有メニューから「ホーム画面に追加」を選びます。":"Open the Share menu and select Add to Home Screen.",
+  "Chromeのメニュー（⋮）で「アプリをインストール」または「ホーム画面に追加」を選びます。":"In Chrome’s menu (⋮), select Install app or Add to Home screen.",
+  "ブラウザのメニューでインストールを選びます。アプリ内ブラウザではSafariまたはChromeで開いてください。":"Choose Install from your browser menu. From an in-app browser, open this page in Safari or Chrome.",
+  "投稿をプレビュー":"Preview post",
+  "投稿のプレビュー":"Post preview",
+  "元の投稿を開く":"Open original post",
+  "表示されない場合は元の投稿を開いてください。":"If the preview is unavailable, open the original post.",
+  "詳細を追加":"Add details",
+  "共有リンクを読み取れませんでした。":"Could not read the shared link.",
+  "ニックネーム":"Nickname",
+  "ニックネームを入力してください。":"Enter a nickname.",
+  "参加メンバー":"Family members",
+  "行ったリストを見る": "View past outings",
+  "過去のおでかけを記録": "Record a past outing",
+  "場所の名前": "Place name",
+  "日付未設定": "Date unknown",
+  "場所の名前を入力してください。": "Enter a place name.",
+  "行ったリスト":"Visited places",
+  "金額（円・任意）":"Price (JPY, optional)",
+  "表示中の金額合計":"Total for shown prices",
+  "価格未入力":"No prices entered",
+  "初回セットアップコード": "Initial setup code",
+  "セットアップコードを確認してください。": "Check the setup code.",
+  "家族共有の接続先が設定されていません。": "Family sharing is not configured yet.",
+  "家族スペース": "Family space",
+  "家族スペースを作る": "Create family space",
+  "招待を承認する": "Accept invitation",
+  "家族を招待する": "Invite family",
+  "招待リンク": "Invitation link",
+  "空の家族スペースを作成します。個人のカードはこのブラウザに残ります。": "Create an empty family space. Personal cards stay in this browser.",
+  "招待を承認すると、このブラウザから家族のカードに投票できます。": "Accept the invitation to vote on family cards from this browser.",
+  "家族でカードと票を共有しています。": "Your family shares these cards and votes.",
+  "このリンクは24時間以内に1回使えます。1人ずつ別のリンクを送ってください。": "This link works once within 24 hours. Send a separate link to each person.",
+  "招待が無効か、期限が切れています。": "This invitation is invalid or expired.",
+  "接続できませんでした。時間をおいて再度お試しください。": "Could not connect. Please try again.",
+  "ほかの人がこのカードを編集しました。カードを開き直してください。": "Someone edited this card. Close and reopen it before editing again.",
+  "こんどの家族スペースに招待しました": "Join our Next Together family space",
+  "表示言語": "Language",
+  "シャッフル": "Shuffle",
+  "家から何分？（任意）": "Minutes from home (optional)",
+  "英語タイトル（任意）": "English title (optional)",
+  "日本語メモ（任意）": "Japanese note (optional)",
+  "英語メモ（任意）": "English note (optional)",
+  "日本語も見る": "Show Japanese",
+  "英語も見る": "Show English",
+  "ホーム": "Home",
+  "このリストを共有": "Share this list",
+  "家族のリストを読み込んでいます…": "Loading your family’s lists…",
+  "再読み込み": "Try again",
+  "このリンクは家族スペースに参加済みの端末で開けます。": "Open this link on a device that has joined the family space.",
+  "家族のリストを見るには、この端末で家族スペースに参加してください。": "Join the family space on this device to see your family’s lists.",
+  "写真を追加（最大5枚）": "Add photos (up to 5)",
+  "写真を見る": "View photos",
+  "アルバムを開く": "Open album",
+  "前の写真": "Previous photo",
+  "次の写真": "Next photo",
+  "写真を表示できませんでした。": "This photo could not be loaded.",
+  "写真2のURL": "Photo 2 URL",
+  "写真3のURL": "Photo 3 URL",
+  "写真4のURL": "Photo 4 URL",
+  "写真5のURL": "Photo 5 URL",
+  "場所（任意）": "Location (optional)",
+  "文京区、箱根、上野駅": "Bunkyo, Hakone, Ueno Station",
+  "行きたい理由": "Why I want to go",
+  "ひとこと（任意）": "Short comment (optional)",
+  "ひとことを書く": "Add a comment",
+  "ひとことを編集": "Edit my comment",
+  "ニックネームを30文字以内で入力してください。": "Enter a nickname of 30 characters or fewer.",
+  "家族スペースの参加人数が上限に達しています。": "This family space has reached its member limit.",
+  "参加情報を保存できません。このリンクをSafariで開いてください。": "Membership could not be saved. Open this link in Safari.",
+  "家族スペースへの接続に時間がかかっています。もう一度お試しください。": "The family space took too long to respond. Please try again.",
+  "Safariに引き継ぐ": "Move to Safari",
+  "引き継ぎリンク": "Transfer link",
+  "このブラウザに引き継ぐ": "Move to this browser",
+  "引き継ぐと元のブラウザからは参加できなくなります。": "Your previous browser will be signed out.",
+  "リンクをSafariに貼り付けてください。10分以内に1回だけ使えます。": "Paste this link into Safari. It works once within 10 minutes.",
+  "引き継ぎリンクの期限が切れたか、使用済みです。": "This transfer link has expired or already been used.",
+  "このブラウザはすでに家族スペースに参加しています。": "This browser has already joined the family space.",
+  "同じメンバーとして引き継ぎました。": "Your membership has been moved.",
+  "海外旅行":"Overseas trip",
+  "国内宿泊":"Domestic overnight trip",
+  "実家泊":"Stay with family",
+  "日帰り遠出":"Day trip",
+  "体験":"Activity",
+  "近場イベント・施設":"Local event or venue",
+  "近場の公園":"Local park",
+  "おでかけポイント":"Outing points",
+  "今月の整理":"This month",
+  "今月のサマリー":"Monthly summary",
+  "スタンプカード":"Stamp card",
+  "特別な旅行":"Special trips",
+  "枠を追加":"Add a slot",
+  "枠を外す":"Remove slot",
+  "計画を編集":"Edit plan",
+  "予定のカード":"Planned outings",
+  "行き先未定":"Destination undecided",
+  "この月のおでかけ記録はありません。":"No outings recorded this month.",
+  "期限が近い順":"Ending soon",
+  "今月のプラン":"This month’s plan",
+  "終了日（任意）":"End date (optional)",
+  "終了日":"Ends",
+  "30日以内に終了する候補はありません。":"No candidates end in the next 30 days.",
+  "今月のプランはまだありません。":"No saved plan this month.",
+  "プランを作る":"Create a plan",
+  "プランを開く":"Open plan",
+  "今日まで":"Ends today",
+  "有料":"Paid",
+  "無料":"Free",
+  "買いものポイント":"Wishlist points",
+  "自動":"Automatic",
+  "買った":"Bought",
+  "買った日":"Purchase date",
+  "購入記録を編集":"Edit purchase",
+  "買った日を記録":"Record purchase",
+  "買った日を記録しました":"Purchase recorded",
+  "ほしいものに戻す":"Mark as not bought",
+  "ほしいものに戻しました":"Marked as not bought",
+  "今月":"This month",
+  "目標":"Goal",
+  "＋ カードを追加":"＋ Add card",
+  "カードを追加":"Add card",
+  "リンク（任意）":"Link (optional)",
+  "リンクなしのカードにはタイトルを入力してください。":"Enter a title for a card without a link.",
+  "初期ポイント":"Starting points",
+  "次へ":"Next",
+  "定番":"Regular",
+  "月のおでかけ計画":"Monthly outing plan",
+  "対象月":"Month",
+  "計画を保存":"Save plan",
+  "計画":"Planned",
+  "実績":"Completed",
+  "目標まで":"To goal",
+  "目標達成":"Goal reached",
+  "カードを選ぶ":"Choose a card",
+  "保存してから記録できます。":"Save the plan before recording visits.",
+  "計画を保存しました。":"Plan saved.",
+  "計画を保存できませんでした。":"Could not save the plan.",
+  "この月の計画を読み直しますか？未保存の変更は破棄されます。":"Reload the plan for this month? Unsaved changes will be lost.",
+  "写真のURL（任意）": "Photo URL (optional)",
+  "写真には https の画像URLを入力してください。": "Enter an HTTPS image URL for the photo.",
+  "家から": "From home",
+  "写真にはHTTPSのURLを入力してください。": "Enter an HTTPS URL for the photo.",
+  "こんど": "Next Together",
+  "ページを共有": "Share app",
+  "設定": "Settings",
+  "＋ リンク追加": "+ Add link",
+  "こんど、どうする？": "What shall we do next?",
+  "リスト": "Lists",
+  "カテゴリ": "Category",
+  "おでかけの状態": "Outing status",
+  "ラベル": "Labels",
+  "並び順": "Sort by",
+  "新しく追加した順": "Newest first",
+  "投票が多い順": "Most votes",
+  "投票する人": "Voting as",
+  "わたし": "Me",
+  "家族1": "Family 1",
+  "家族2": "Family 2",
+  "家族3": "Family 3",
+  "保存したリンク": "Saved links",
+  "リンクを追加": "Add a link",
+  "リンク": "Link",
+  "タイトル（任意）": "Title (optional)",
+  "ラベル（任意・読点またはカンマ区切り）": "Labels (optional, comma-separated)",
+  "プール付き、温泉": "Pool, Hot springs",
+  "予定日（任意）": "Planned date (optional)",
+  "キャンセル": "Cancel",
+  "保存する": "Save",
+  "色と柄": "Colors and patterns",
+  "アクセント色": "Accent color",
+  "ラベンダー": "Lavender",
+  "パウダーピンク": "Powder pink",
+  "ベビーブルー": "Baby blue",
+  "ミント": "Mint",
+  "背景の柄": "Background pattern",
+  "無地": "Plain",
+  "ドット": "Polka dots",
+  "リボン": "Bows",
+  "斜線": "Diagonal stripes",
+  "完了": "Done",
+  "LINEで送る": "Send via LINE",
+  "送る内容": "Message",
+  "コピー": "Copy",
+  "閉じる": "Close",
+  "候補に戻す": "Move back to ideas",
+  "おでかけ": "Outings",
+  "ほしいもの": "Wishlist",
+  "アイディア": "Ideas",
+  "旅行": "Trips",
+  "公園": "Parks",
+  "買い物": "Shopping",
+  "カフェ・ごはん": "Food & cafés",
+  "イベント": "Events",
+  "未分類": "Uncategorized",
+  "服・小物": "Clothes & accessories",
+  "おもちゃ": "Toys",
+  "暮らし": "Home",
+  "レシピ": "Recipes",
+  "工作": "Crafts",
+  "おうち遊び": "At-home play",
+  "行きたい": "Want to go",
+  "ほしい": "Want it",
+  "やってみたい": "Want to try",
+  "プールと温泉のあるホテル": "Hotel with a pool and hot springs",
+  "温泉街で一泊": "A night in a hot spring town",
+  "遊具のある公園": "Park with a playground",
+  "おうちクリームソーダ": "Homemade cream soda",
+  "プール付き": "Pool",
+  "温泉": "Hot springs",
+  "すべて": "All",
+  "候補": "Ideas",
+  "行く予定": "Planned",
+  "行った": "Visited",
+  "Instagramリール": "Instagram Reel",
+  "このブラウザに保存できません。": "Could not save to this browser.",
+  "次の予定": "Up next",
+  "日程未定": "No date yet",
+  "票が集まっている候補": "Popular idea",
+  "サンプル": "Sample",
+  "気になるリンクを保存して、次の予定を決めよう。": "Save the links you like and plan what to do next.",
+  "該当するリンクはありません。": "No matching links.",
+  "追加": "Added",
+  "予定": "Planned",
+  "投票を更新しました": "Vote updated",
+  "予定を変更": "Change plan",
+  "行くに決める": "Plan a visit",
+  "訪問記録を編集": "Edit visit",
+  "編集": "Edit",
+  "元の投稿で見る ↗": "Open original post ↗",
+  "元リンク ↗": "Open link ↗",
+  "行った日を記録": "Record a visit",
+  "行った日": "Visit date",
+  "行った日を記録しました": "Visit recorded",
+  "行く予定に追加しました": "Plan saved",
+  "候補に戻しました": "Moved back to ideas",
+  "保存できませんでした。": "Could not save.",
+  "リンクを編集": "Edit link",
+  "http または https のリンクを入力してください。": "Enter an HTTP or HTTPS link.",
+  "このリンクは登録済みです。": "This link is already saved.",
+  "タイトル未設定": "Untitled",
+  "変更を保存しました": "Changes saved",
+  "リンクを保存しました": "Link saved",
+  "保存できませんでした。ブラウザの保存設定を確認してください。": "Could not save. Check your browser’s storage settings.",
+  "カードを共有": "Share card",
+  "受け取った人は「こんど」でこのカードを保存できます。": "Recipients can save this card in Next Together.",
+  "カード名と元の投稿リンクを送ります。": "Share the card title and original link.",
+  "アプリを開くリンクを送ります。": "Share a link to open the app.",
+  "Webで公開すると、このページのリンクを送れます。": "This page can be shared after it’s published online.",
+  "コピーしました。": "Copied.",
+  "選択した文章をコピーしてください。": "Copy the selected text.",
+  "共有カードを読み込めませんでした。": "Could not open the shared card.",
+  "共有カードを保存": "Save shared card",
+  "家族で「こんど」を使おう！": "Let’s make plans with Next Together!"
+};
+const languageKey = 'kondo-family-trial:kondo-language';
+let language = 'ja';
+try { if (localStorage.getItem(languageKey)==='en') language='en'; } catch {}
+const t = text => language === 'en' && Object.hasOwn(english,text) ? english[text] : text;
+const staticText = [];
+const walker = document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{
+  acceptNode: node => node.parentElement.closest('script, [id="language"]') || !node.nodeValue.trim()
+    ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+});
+while (walker.nextNode()) {
+  const node = walker.currentNode;
+  const source = node.nodeValue.trim();
+  if (Object.hasOwn(english,source)) staticText.push([node,node.nodeValue,source]);
+}
+const staticAttributes = [...document.querySelectorAll('[aria-label], [placeholder]')].flatMap(node =>
+  ['aria-label','placeholder'].filter(attribute => node.hasAttribute(attribute))
+    .map(attribute => [node,attribute,node.getAttribute(attribute)]));
+function applyLanguage() {
+  document.documentElement.lang = language;
+  document.title = t('こんど');
+  $('englishIntro').hidden = language !== 'en';
+  $('language').value = language;
+  for (const [node,original,source] of staticText) node.nodeValue = original.replace(source,t(source));
+  for (const [node,attribute,source] of staticAttributes) node.setAttribute(attribute,t(source));
+  $('status').textContent = '';
+}
+$('language').onchange = () => {
+  language = $('language').value;
+  try { localStorage.setItem(languageKey,language); } catch {}
+  applyLanguage();
+  render();
+};
+const form = $('editForm');
+const field = name => form.elements.namedItem(name);
+const pref = $('prefsForm').elements;
+const storageKey = 'kondo-family-trial:kondo-prototype-v1';
+const samples = [
+  {id:'demo-1',title:'プールと温泉のあるホテル',type:'おでかけ',category:'国内宿泊',labels:['プール付き','温泉'],votes:['家族1','家族2'],added:'2026-11-29T02:00:00Z'},
+  {id:'demo-2',title:'温泉街で一泊',type:'おでかけ',category:'国内宿泊',labels:['温泉'],votes:['家族1'],added:'2026-11-28T02:00:00Z'},
+  {id:'demo-3',title:'遊具のある公園',type:'おでかけ',category:'近場の公園',labels:[],votes:['家族1'],added:'2026-11-27T02:00:00Z'},
+  {id:'demo-4',title:'おうちクリームソーダ',type:'アイディア',category:'レシピ',labels:[],votes:[],added:'2026-11-27T02:00:00Z'}
+];
+function load() {
+  try { return JSON.parse(localStorage.getItem(storageKey)) || {}; }
+  catch { return {}; }
+}
+const saved = load();
+const personalEntries = () => [];
+let entries = personalEntries();
+let family = null;
+let familyBusy = false;
+let supportsMemberNames = false;
+// Set this to the URL of the dedicated Apps Script web app.
+const GAS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyzRXUAMfp5kLxefHIvR8eEWxigWOA0_3eWcKl7PJd6dUr0Selm2IoHHRbMoqt8WK6bmQ/exec';
+const familyEnabled = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(GAS_ENDPOINT);
+const FAMILY_TRIAL_URL = 'https://bqzeidginnblgzbdwtvu.supabase.co/rest/v1/rpc/kondo_family_trial_request';
+const FAMILY_TRIAL_KEY = 'sb_publishable_Tg3DPFpMGTL89x8CrPXm_Q_vCQM-m-7';
+const familySessionKey = 'kondo:supabase-family-trial:session';
+const themes = saved.themes || {};
+const listRoutes = {outings:'おでかけ',wishlist:'ほしいもの',ideas:'アイディア'};
+const routeFor = name => Object.keys(listRoutes).find(key => listRoutes[key] === name);
+function readListRoute() {
+  const key = new URL(location.href).searchParams.get('list');
+  return Object.hasOwn(listRoutes,key) ? key : null;
+}
+let listRoute = readListRoute();
+let type = listRoutes[listRoute] || 'おでかけ';
+let familyLoad = '';
+let familyLoadError;
+function selectListRoute(key, push = true) {
+  if (push) {
+    const url = new URL(location.href);
+    if (key) url.searchParams.set('list',key);
+    else {
+      url.searchParams.delete('list');
+      url.searchParams.delete('space');
+    }
+    if (url.href !== location.href) history.pushState(history.state,'',url.href);
+  }
+  listRoute = key;
+  type = listRoutes[key] || 'おでかけ';
+  category = 'すべて';
+  visitFilter = 'all';
+  selectedLabels.clear();
+  $('listFilters').open = false;
+  render(type === 'アイディア');
+  animateListArrival();
+}
+function animateListArrival() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const id of ['heading','ideaPick','cards']) {
+    const node = $(id);
+    if (node.hidden) continue;
+    node.getAnimations().forEach(animation => animation.cancel());
+    node.animate([{opacity:.5,transform:'translateY(.4rem)'},{opacity:1,transform:'translateY(0)'}],{duration:240,easing:'ease-out'});
+  }
+}
+$('backHome').onclick = () => selectListRoute(null);
+window.addEventListener('popstate',() => selectListRoute(readListRoute(),false));
+let category = 'すべて';
+const selectedLabels = new Set();
+let visitFilter = 'all';
+let visitTarget = null;
+const visitNames = {all:'すべて',candidate:'候補',planned:'行く予定',visited:'行った'};
+function visitStatus(item) {
+  if (item.visitStatus) return item.visitStatus;
+  return item.date ? 'planned' : 'candidate';
+}
+function todayInJapan() {
+  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
+}
+let editing = null;
+function element(tag, value, className) {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  if (className) node.className = className;
+  return node;
+}
+function urlFrom(value) {
+  const match = value.match(/https?:\/\/[^\s<>]+/i);
+  if (!match) return null;
+  try {
+    const url = new URL(match[0]);
+    return url.hostname && !url.username && !url.password ? url : null;
+  } catch { return null; }
+}
+function instagram(url) {
+  return /(^|\.)instagram\.com$/i.test(url.hostname);
+}
+function videoSource(url) {
+  const host = url.hostname;
+  const path = url.pathname;
+  if (/(^|\.)tiktok\.com$/i.test(host)) {
+    if (/(^|\/)(video|t)\/[^/]+/i.test(path) || /^(vm|vt)\.tiktok\.com$/i.test(host)) return 'TikTok';
+  }
+  if (instagram(url) && /^\/(reel|reels|tv)\/[^/]+/i.test(path)) return 'Instagramリール';
+  if (/^youtu\.be$/i.test(host) && path.length > 1) return 'YouTube';
+  if (/(^|\.)youtube\.com$/i.test(host)) {
+    if ((path === '/watch' && url.searchParams.has('v')) || /^\/(shorts|live)\/[^/]+/i.test(path)) return 'YouTube';
+  }
+  return '';
+}
+function threadsPost(url) {
+  if (!url || !/^(?:www\.)?threads\.(?:com|net)$/i.test(url.hostname)) return '';
+  return url.pathname.match(/^\/@[\w.]+\/post\/[\w-]+\/?$/)?.[0].replace(/\/$/,'') || '';
+}
+function linkSource(url) {
+  if (threadsPost(url)) return 'Threads';
+  return videoSource(url) || (instagram(url) ? 'Instagram' : pinterestId(url) || url.hostname==='pin.it' ? 'Pinterest' : url.hostname);
+}
+function canonical(url) {
+  const thread = threadsPost(url);
+  if (thread) return 'https://www.threads.com'+thread;
+  return instagram(url) ? 'https://www.instagram.com' + url.pathname.replace(/\/+$/, '') : url.href;
+}
+function saveState() {
+  try { localStorage.setItem(storageKey, JSON.stringify({entries:family ? personalEntries() : entries,themes})); return true; }
+  catch { $('status').textContent = t('このブラウザに保存できません。'); return false; }
+}
+const palettes = {
+  lavender: {accent:'#ddd3fa',text:'#412a68',paper:'#faf7fd',line:'#e8e1f1'},
+  pink: {accent:'#f5d4e2',text:'#662e49',paper:'#fff7fa',line:'#efdee7'},
+  blue: {accent:'#cfdefc',text:'#263e6b',paper:'#f5f9ff',line:'#dce5f4'},
+  mint: {accent:'#cceadd',text:'#224f40',paper:'#f5fcf8',line:'#dcebe3'}
+};
+const legacyColors = {'#2346ed':'blue','#6b35bb':'lavender','#20232c':'lavender'};
+function setTheme() {
+  const {color='lavender',pattern='dots'} = themes[$('person').value] || {};
+  const name = Object.hasOwn(palettes,color) ? color : legacyColors[color] || 'lavender';
+  pref.color.value = name;
+  pref.pattern.value = pattern;
+  const {accent,text,paper,line} = palettes[name];
+  const style = document.documentElement.style;
+  style.setProperty('--accent', accent);
+  style.setProperty('--accent-text', text);
+  style.setProperty('--paper', paper);
+  style.setProperty('--line', line);
+  $('main').className = pattern;
+}
+function chip(text, active, action) {
+  const button = element('button',text);
+  button.setAttribute('aria-pressed',active);
+  button.onclick = action;
+  return button;
+}
+const homeLastKey = 'kondo-family-trial:kondo:last-home-pick';
+let discoveryIds = [];
+let shownHomeId;
+let homeActivitySignature;
+function homeActivity(item) {
+  return Math.max(Date.parse(item.added) || 0,Date.parse(item.lastWantedAt) || 0);
+}
+function homeCandidates() {
+  const today = todayInJapan();
+  return entries.filter(item => item.type === type && (item.type !== 'おでかけ' ||
+    (visitStatus(item) !== 'visited' && (!item.date || item.date >= today) && (!item.endsOn || item.endsOn >= today))));
+}
+function shuffleHome(items, previous) {
+  discoveryIds = items.map(item => item.id);
+  for (let i = discoveryIds.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [discoveryIds[i],discoveryIds[j]] = [discoveryIds[j],discoveryIds[i]];
+  }
+  const cutoff = Date.now()-7*24*60*60*1000;
+  const recentIds = new Set(items.filter(item => homeActivity(item) >= cutoff)
+    .sort((a,b) => homeActivity(b)-homeActivity(a)).slice(0,5).map(item => item.id));
+  discoveryIds.sort((a,b) => Number(recentIds.has(b))-Number(recentIds.has(a)));
+  if (discoveryIds.length > 1 && discoveryIds[0] === previous) discoveryIds.push(discoveryIds.shift());
+}
+function travelLabel(minutes) {
+  return language === 'en' ? minutes+' min from home' : '家から'+minutes+'分';
+}
+function homeFeature(items, today) {
+  const outings = items.filter(item => item.type === 'おでかけ');
+  const planned = outings.filter(item => visitStatus(item) === 'planned');
+  const upcoming = planned.filter(item => item.date && item.date >= today)
+    .sort((a,b) => a.date.localeCompare(b.date))[0] || planned.find(item => !item.date);
+  if (upcoming) return {item: upcoming, kind: 'upcoming'};
+  const favorite = outings.filter(item => visitStatus(item) === 'candidate' && item.votes.length)
+    .sort((a,b) => b.votes.length - a.votes.length)[0];
+  return favorite ? {item: favorite, kind: 'favorite'} : null;
+}
+function rallyProgress(actual,total) {
+  const summary = element('div',null,'stamp-paper rally-ticket');
+  const heading = element('div',null,'rally-heading');
+  const actualLabel = t('実績')+' '+actual+'pt / '+t('目標')+' '+MONTHLY_POINT_GOAL+'pt';
+  heading.append(element('strong',actualLabel));
+  if (actual >= MONTHLY_POINT_GOAL) heading.append(element('span','✿ '+t('目標達成'),'rally-goal'));
+  summary.append(heading);
+  const stamps = element('div',null,'stamp-rally');
+  stamps.setAttribute('aria-hidden','true');
+  const motifs = ['🐰','🐻','🐱','🐥','🐼','🦊','🐨','🐿️','🐧','🌈'];
+  for (const [index,motif] of motifs.entries()) {
+    const n = index + 1;
+    const stamp = element('span',null,'rally-stamp');
+    stamp.dataset.state = n<=actual ? 'actual' : n<=total ? 'planned' : 'empty';
+    stamp.append(element('span',n<=Math.max(actual,total) ? motif : '✧','stamp-art'),
+      element('span',n,'stamp-number'));
+    stamps.append(stamp);
+  }
+  summary.append(stamps);
+  return summary;
+}
+function rallyHistoryDate(date, options) {
+  return new Intl.DateTimeFormat(language,{...options,timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'));
+}
+function openRallyHistory() {
+  const current = todayInJapan().slice(0,7);
+  const plans = (family ? family.plans : localPlans) || {};
+  const months = new Set([current,...Object.keys(plans),...entries.map(item=>rallyRecordDate(item).slice(0,7))]);
+  const select = $('rallyMonth');
+  select.replaceChildren(...[...months].filter(month=>/^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month<=current)
+    .sort().reverse().map(month=>new Option(rallyHistoryDate(month+'-01',{year:'numeric',month:'long'}),month)));
+  select.value = current;
+  renderRallyArchive();
+  $('rallyHistory').showModal();
+}
+function renderRallyArchive() {
+  const month = $('rallyMonth').value;
+  const records = entries.filter(item=>rallyRecordDate(item).startsWith(month+'-'))
+    .sort((a,b)=>rallyRecordDate(b).localeCompare(rallyRecordDate(a)));
+  const plan = (family ? family.plans : localPlans)?.[month];
+  const byId = new Map(entries.map(item=>[item.id,item]));
+  const planned = planCategories.reduce((total,category)=>total+
+    (plan?.slots?.[category] || []).reduce((points,id)=>points+planSlotPoints(byId.get(id),category),0),0);
+  const archive = $('rallyArchive');
+  archive.replaceChildren(rallyProgress(monthlyActual(month),planned));
+  if (plan) archive.append(element('p',t('計画')+' '+planned+'pt'));
+  const album = element('div',null,'rally-album');
+  const visited = records.filter(item=>item.type==='おでかけ');
+  for (const item of visited) {
+    const card = element('button');
+    const day = rallyHistoryDate(item.visitedOn,{month:'short',day:'numeric'});
+    card.append(makeCover(item),element('strong',displayTitle(item)),element('small',day+' · '+pointsFor(item)+'pt'));
+    card.onclick = () => {
+      $('rallyHistory').close();
+      showHomeCard(item);
+    };
+    album.append(card);
+  }
+  archive.append(visited.length ? album : element('p',t('この月のおでかけ記録はありません。'),'muted'));
+  const purchases = records.filter(item=>item.type==='ほしいもの');
+  if (purchases.length) {
+    archive.append(element('h3',t('買った')));
+    const list = element('ul');
+    for (const item of purchases) list.append(element('li',displayTitle(item)+' · '+pointsFor(item)+'pt'));
+    archive.append(list);
+  }
+}
+$('openStampCard').onclick = openRallyHistory;
+$('rallyMonth').onchange = renderRallyArchive;
+function renderHome() {
+  $('shuffleTitle').textContent = t('こんど、どうする？');
+  $('openShuffle').hidden = homeCandidates().length === 0;
+  if ($('shuffleDialog').open) renderShufflePick();
+}
+function renderShufflePick(advance = false) {
+  const candidates = homeCandidates();
+  const featured = homeFeature(candidates,todayInJapan());
+  const quick = $('homeQuick');
+  const nearby = featured?.kind === 'upcoming' ? null : candidates
+    .filter(item => item.type === 'おでかけ' && visitStatus(item) === 'candidate' &&
+      Number.isFinite(item.travelMinutes) && item.travelMinutes <= 30)
+    .sort((a,b) => b.votes.length-a.votes.length || a.travelMinutes-b.travelMinutes)[0];
+  quick.hidden = !nearby;
+  quick.replaceChildren();
+  if (nearby) {
+    const button = element('button',t('近くのおでかけ候補')+' · '+travelLabel(nearby.travelMinutes));
+    button.onclick = () => {
+      $('shuffleDialog').close();
+      type=nearby.type; category=nearby.category; visitFilter='all'; selectedLabels.clear();
+      $('listFilters').open=false;
+      render();
+      $('entry-'+nearby.id)?.focus();
+      $('entry-'+nearby.id)?.scrollIntoView({block:'start'});
+    };
+    quick.append(button);
+  }
+  const byId = new Map(candidates.map(item => [item.id,item]));
+  const signature = JSON.stringify(candidates.map(item => [item.id,homeActivity(item)]));
+  if (signature !== homeActivitySignature) {
+    homeActivitySignature = signature;
+    let last;
+    try { last = localStorage.getItem(homeLastKey); } catch {}
+    shuffleHome(candidates,shownHomeId || last);
+    if (byId.has(shownHomeId)) discoveryIds = [shownHomeId,...discoveryIds.filter(id => id !== shownHomeId)];
+  }
+  if (advance && discoveryIds.length > 1 && discoveryIds[0] === shownHomeId) discoveryIds.push(discoveryIds.shift());
+  const item = byId.get(discoveryIds[0]);
+  if (item && item.id !== shownHomeId) {
+    shownHomeId = item.id;
+    try { localStorage.setItem(homeLastKey,item.id); } catch {}
+  }
+  const feature = featured?.item.id === item?.id ? featured : null;
+  $('shuffleHome').hidden = candidates.length <= 1;
+  $('shuffleHome').textContent = t('シャッフル')+' · '+candidates.length;
+  if (featured?.kind === 'upcoming' && featured !== feature) {
+    const plan = element('button',t('次の予定')+' · '+displayTitle(featured.item));
+    plan.onclick = () => showHomeCard(featured.item);
+    quick.append(plan);
+    quick.hidden = false;
+  }
+  $('homeHint').textContent = item ? '' : t('気になるリンクを保存して、次の予定を決めよう。');
+  $('homeHint').hidden = Boolean(item);
+  const homeLinks = $('homeLinks');
+  homeLinks.replaceChildren();
+  if (!item) return;
+  const hero = element('div','','home-hero');
+  const button = element('button','');
+  if (item.imageUrl && item.extraImageUrls?.length) hero.append(cardPhotos(item,'home-photo-carousel'));
+  else button.append(makeCover(item,'home-cover'));
+  button.append(element('strong',displayTitle(item)));
+  if ((item.type==='おでかけ' && pointsEnabled()) ||
+      (item.type==='ほしいもの' && wishlistPointsEnabled() && (item.points != null || wishlistBudgetPoints(item.price) != null))) {
+    button.append(element('span',pointsFor(item)+'pt','home-chip'));
+  }
+  for (const label of ['有料','無料']) {
+    if (item.labels?.includes(label)) button.append(element('span',t(label),'home-chip'));
+  }
+  if (feature?.kind === 'upcoming') {
+    button.append(element('small',t('次の予定')+' · '+(item.date || t('日程未定'))));
+  } else if (feature?.kind === 'favorite') {
+    button.append(element('small',t('みんなの行きたい第1位')+' · ♡ '+item.votes.length));
+  } else if (item.travelMinutes != null) {
+    button.append(element('small',travelLabel(item.travelMinutes)));
+  }
+  button.onclick = () => showHomeCard(item);
+  hero.append(button);
+  if (item.type === 'おでかけ') {
+    const actions = element('div','','row home-card-actions');
+    const vote = wantVoteButton(item);
+    vote.classList.add('home-vote');
+    actions.append(vote);
+    if (feature?.kind === 'favorite') {
+      const decide = element('button',t('行くに決める'),'primary home-decision');
+      decide.onclick = () => openVisit(item,'planned');
+      actions.append(decide);
+    }
+    hero.append(actions);
+  }
+  homeLinks.append(hero);
+}
+function showHomeCard(item) {
+  if ($('shuffleDialog').open) $('shuffleDialog').close();
+  type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
+  render();
+  const target = $('entry-'+item.id);
+  if (target) {
+    target.dataset.highlight = '';
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'center'});
+  }
+}
+$('visitedList').onclick = () => {
+  type='おでかけ'; category='すべて'; visitFilter='visited'; selectedLabels.clear();
+  render();
+  $('heading').scrollIntoView({block:'start'});
+};
+function yen(amount) {
+  return new Intl.NumberFormat(language==='en'?'en-JP':'ja-JP',{style:'currency',currency:'JPY'}).format(amount);
+}
+let ideaPickId;
+function renderIdeaPick(ideas, shuffle = false) {
+  const section = $('ideaPick');
+  section.hidden = ideas.length === 0;
+  section.replaceChildren();
+  if (!ideas.length) return;
+  const current = ideas.find(item => item.id === ideaPickId);
+  const alternatives = ideas.filter(item => item.id !== ideaPickId);
+  const pool = alternatives.length ? alternatives : ideas;
+  const idea = !shuffle && current ? current : pool[Math.floor(Math.random()*pool.length)];
+  ideaPickId = idea.id;
+  const header = element('div','','idea-pick-actions');
+  header.append(element('h3',t('こんど試してみる？')));
+  if (ideas.length > 1) {
+    const another = element('button',t('もう1つ見る'));
+    another.onclick = () => {
+      renderIdeaPick(ideas,true);
+      section.querySelector('.idea-pick-actions button')?.focus();
+    };
+    header.append(another);
+  }
+  const open = element('button','','idea-open');
+  open.append(makeCover(idea),element('strong',displayTitle(idea)));
+  open.onclick = () => {
+    const card = $('entry-'+idea.id);
+    if (!card) return;
+    card.dataset.highlight = '';
+    card.focus({preventScroll:true});
+    card.scrollIntoView({block:'start'});
+  };
+  section.append(header,open);
+}
+$('clearFilters').onclick = () => {
+  category='すべて'; visitFilter='all'; selectedLabels.clear();
+  $('sort').value='recent';
+  $('listFilters').open=false;
+  render();
+  $('listFiltersTitle').focus();
+};
+function listComparator(mode) {
+  if (mode === 'ends') return (a,b)=>(a.endsOn || '9999-99-99').localeCompare(b.endsOn || '9999-99-99');
+  if (mode === 'points') return (a,b)=>pointsFor(b)-pointsFor(a);
+  if (mode === 'votes') return (a,b)=>b.votes.length-a.votes.length;
+  return ()=>0;
+}
+function render(shuffleIdea = false) {
+  const sortControl = $('sortControl');
+  sortControl.hidden = type === 'アイディア' || visitFilter === 'visited' || familyLoad;
+  if (sortControl.hidden) $('sort').value = 'recent';
+  const waiting = Boolean(familyLoad || (listRoute && familyEnabled && !family && new URL(location.href).searchParams.get('space') === 'family'));
+  $('homePanel').hidden = Boolean(listRoute || familyLoad);
+  if ($('homePanel').hidden) $('openShuffle').hidden = true;
+  $('backHome').hidden = !listRoute;
+  if (!$('homePanel').hidden) renderHome();
+  $('heading').textContent = category === 'すべて' ? t(type) : t(type)+' › '+t(category);
+  const filters = [
+    category === 'すべて' ? '' : t(category),
+    visitFilter === 'all' ? '' : t(visitNames[visitFilter]),
+    ...[...selectedLabels].map(t),
+    ''
+  ].filter(Boolean);
+  $('listFiltersTitle').textContent = t('絞り込み・並び替え');
+  $('activeFilters').hidden = !filters.length;
+  $('activeFilterText').textContent = filters.join(' · ');
+  $('activeFilterText').title = filters.join(' · ');
+  const addButton = $('add');
+  const addIcon = element('span','+','add-card-icon');
+  addIcon.setAttribute('aria-hidden','true');
+  addButton.replaceChildren(addIcon,element('span',t(category === 'すべて' ? '＋ カードを追加' : '＋ このカテゴリに追加').replace(/^\s*[＋+]\s*/,'')));
+  decorateCategoryPick(addButton,type,category);
+  $('tabs').replaceChildren(...Object.keys(groups).map(name => chip(t(name),type===name,() => {
+    selectListRoute(routeFor(name));
+  })));
+  $('openMonthlyPlan').hidden = waiting || !monthlyPlansEnabled();
+  $('openStampCard').hidden = waiting || !pointsEnabled();
+  $('familyLoad').hidden = !waiting;
+  $('familyLoadText').textContent = waiting ? t(familyLoad === 'loading'
+    ? '家族のリストを読み込んでいます…'
+    : familyLoad === 'error' ? familyErrorMessage(familyLoadError)
+    : '家族のリストを見るには、この端末で家族スペースに参加してください。') : '';
+  $('familyLoad').toggleAttribute('data-loading',familyLoad === 'loading');
+  $('loadingDeck').hidden = familyLoad !== 'loading';
+  $('familySkeleton').hidden = familyLoad !== 'loading';
+  $('retryFamilyLoad').hidden = familyLoad !== 'error';
+  $('listFilters').hidden = waiting;
+  $('cards').hidden = waiting;
+  $('add').disabled = waiting;
+  if (waiting) {
+    $('activeFilters').hidden = true;
+    $('budgetTotal').hidden = true;
+    $('ideaPick').hidden = true;
+    $('cards').replaceChildren();
+    return;
+  }
+  $('categories').replaceChildren(...['すべて',...groups[type]].map(name => chip(t(name),category===name,() => {
+    category=name; selectedLabels.clear(); render();
+  })));
+  $('visitFilters').hidden = type !== 'おでかけ';
+  $('visitFilters').replaceChildren(...(type === 'おでかけ' ? Object.entries(visitNames).map(([key,name]) =>
+    chip(t(name),visitFilter===key,() => { visitFilter=key; selectedLabels.clear(); render(); })) : []));
+  const available = entries.filter(item => item.type===type && (category==='すべて' || item.category===category) &&
+    (type!=='おでかけ' || visitFilter==='all' || visitStatus(item)===visitFilter));
+  const labels = [...new Set(available.flatMap(item => item.labels))];
+  $('labels').replaceChildren(...labels.map(name => chip(available.some(item => item.url && item.labels.includes(name)) ? name : t(name),selectedLabels.has(name),() => {
+    if (selectedLabels.has(name)) selectedLabels.delete(name);
+    else selectedLabels.add(name);
+    render();
+  })));
+  const matches = available.filter(item => [...selectedLabels].every(label => item.labels.includes(label)));
+  renderIdeaPick(type==='アイディア' ? matches : [],shuffleIdea === true);
+  const budget = $('budgetTotal');
+  budget.hidden = type !== 'ほしいもの';
+  if (!budget.hidden) {
+    const prices = matches.map(item=>item.price).filter(Number.isSafeInteger);
+    budget.textContent = prices.length
+      ? t('表示中の金額合計')+' '+yen(prices.reduce((total,price)=>total+price,0))
+      : t('価格未入力');
+  }
+  const byDate = (a,b) => (visitFilter==='visited' ? (b.visitedOn||'').localeCompare(a.visitedOn||'') : 0) || b.added.localeCompare(a.added);
+  const sortMode = $('sort').value;
+  const compareSelected = listComparator(sortMode);
+  const putVisitedLast = type === 'おでかけ' && visitFilter === 'all';
+  matches.sort((a,b) => {
+    const byVisit = putVisitedLast ? Number(visitStatus(a) === 'visited') - Number(visitStatus(b) === 'visited') : 0;
+    return (sortMode === 'ends' ? 0 : byVisit) || compareSelected(a,b) || byDate(a,b);
+  });
+  if (visitFilter === 'visited' && type === 'おでかけ') {
+    const months = new Map();
+    for (const item of matches.sort(byDate)) {
+      const month = /^\d{4}-\d{2}-\d{2}$/.test(item.visitedOn) ? item.visitedOn.slice(0,7) : '';
+      if (!months.has(month)) months.set(month, []);
+      months.get(month).push(item);
+    }
+    $('cards').replaceChildren(...Array.from(months, ([month,items]) => {
+      const section = element('section','','visit-month');
+      const title = month ? new Intl.DateTimeFormat(language,{year:'numeric',month:'long',timeZone:'UTC'})
+        .format(new Date(month+'-01T00:00:00Z')) : t('日付未設定');
+      const grid = element('div','','grid');
+      grid.append(...items.map(card));
+      const total = monthlyActual(month);
+      section.append(element('h3',title+(month && pointsEnabled() ? ' · '+total+'pt' : '')),grid);
+      return section;
+    }));
+  } else $('cards').replaceChildren(...matches.map(card));
+  if (!matches.length) $('cards').append(element('p',t('該当するリンクはありません。'),'empty'));
+}
+const addedFormat = new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',timeZone:'Asia/Tokyo'});
+const demoPhotos = new Map();
+function displayTitle(item) {
+  if (language === 'en' && item.titleEn) return item.titleEn;
+  return !item.url && item.id.startsWith('demo-') ? t(item.title) : item.title;
+}
+function displayLabel(item,label) {
+  return !item.url && item.id.startsWith('demo-') ? t(label) : label;
+}
+function youtubeId(url) {
+  if (!url || !/^(youtu\.be|(?:www\.|m\.)?youtube\.com)$/.test(url.hostname)) return '';
+  const path = url.pathname;
+  const id = url.hostname==='youtu.be' ? path.slice(1) : path==='/watch' ? url.searchParams.get('v')
+    : path.match(/^\/(?:shorts|live)\/([\w-]+)\/?$/)?.[1];
+  return id && /^[\w-]{11}$/.test(id) ? id : '';
+}
+function youtubeThumbnail(url) {
+  const id = youtubeId(url);
+  return id ? 'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg' : '';
+}
+function pinterestId(url) {
+  if (!url || !/^(?:(?:www|[a-z]{2})\.)?pinterest\.com$/.test(url.hostname)) return '';
+  return url.pathname.match(/^\/pin\/(?:[^/]+--)?(\d+)\/?$/)?.[1] || '';
+}
+const productPreviewHosts = new Set([
+  'www.amazon.co.jp','amazon.co.jp','www.amazon.com','amazon.com',
+  'item.rakuten.co.jp','product.rakuten.co.jp',
+  'jp.shein.com','www.shein.com','m.shein.com','shein.com',
+  'ja.aliexpress.com','www.aliexpress.com','m.aliexpress.com','aliexpress.com'
+]);
+async function lookupMetadata(url) {
+  if (!url || url.protocol !== 'https:' || url.port) return {};
+  const id = youtubeId(url);
+  let endpoint;
+  let options = {credentials:'omit',signal:AbortSignal.timeout(2500)};
+  if (id) {
+    endpoint = 'https://www.youtube.com/oembed?'+new URLSearchParams({
+      url:'https://www.youtube.com/watch?v='+id,format:'json'
+    });
+  } else if (familyEnabled && (productPreviewHosts.has(url.hostname) || ['www.jalan.net','travel.rakuten.co.jp','www.ikyu.com','www.jtb.co.jp'].includes(url.hostname))) {
+    endpoint = GAS_ENDPOINT;
+    options = {...options,signal:AbortSignal.timeout(productPreviewHosts.has(url.hostname) ? 25000 : 2500),method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      body:JSON.stringify({action:'preview',url:url.origin+url.pathname+url.search})};
+  } else return {};
+  try {
+    const response = await fetch(endpoint,options);
+    if (!response.ok) return {};
+    const result = await response.json();
+    const image = typeof result?.imageUrl === 'string' && urlFrom(result.imageUrl);
+    return {
+      title: typeof result?.title === 'string' ? result.title.trim().slice(0,120) : '',
+      description: typeof result?.description === 'string' ? result.description.trim().slice(0,500) : '',
+      imageUrl: image?.protocol === 'https:' ? image.href : ''
+    };
+  } catch { return {}; }
+}
+const coverStyles = new Map([
+  ['旅行',['✈︎','#e4e8ff','#515b9b']], ['公園',['♧','#dcf1e6','#386c55']],
+  ['プレイグラウンド',['☆','#faedca','#846225']], ['室内施設',['⌂','#e0edf8','#436683']],
+  ['買い物',['◇','#fbe4ef','#9a5273']], ['カフェ・ごはん',['☕︎','#fbe7d9','#895a42']],
+  ['イベント',['✦','#faedca','#846225']], ['服・小物',['◇','#fbe4ef','#9a5273']],
+  ['おもちゃ',['★','#faedca','#846225']], ['暮らし',['⌂','#e0edf8','#436683']],
+  ['レシピ',['♨︎','#fbe7d9','#895a42']], ['工作',['✂︎','#eae2f9','#72568c']],
+  ['おうち遊び',['⌂','#e0edf8','#436683']]
+]);
+async function fillProductPreview(savedCard, url) {
+  const metadata = await lookupMetadata(url);
+  const current = entries.find(entry => entry.id === savedCard.id);
+  if (!current || current.url !== savedCard.url || current.version !== savedCard.version ||
+      current.title !== savedCard.title || current.imageUrl) return;
+  const title = current.title === url.hostname ? metadata.title || current.title : current.title;
+  if (!metadata.imageUrl && title === current.title) return;
+  const updated = {...current,title,imageUrl:metadata.imageUrl || '',
+    description:current.description || metadata.description || ''};
+  await commit(entries.map(entry => entry === current ? updated : entry),'リンクを保存しました');
+}
+const privatePhotos = new Map();
+function showPhoto(image, reference){
+  const match=/^https:\/\/kondo-storage\.invalid\/([a-f0-9-]+\.(?:jpg|png|webp))$/.exec(reference);
+  if(!match){image.src=reference;return;}
+  if(!family?.supportsPrivateImages)return;
+  const path=match[1],cached=privatePhotos.get(path);
+  if(cached&&cached.expires>Date.now()){cached.url.then(url=>{if(url)image.src=url;});return;}
+  if(cached)privatePhotos.delete(path);
+  const url=requestFamily('/api/readImage',{path}).then(result=>result.url).catch(()=>{
+    privatePhotos.delete(path);return '';
+  });
+  privatePhotos.set(path,{url,expires:Date.now()+240000});
+  url.then(value=>{if(value)image.src=value;});
+}
+function makeCover(item, className = '') {
+  const cover = element('div','','cover '+className);
+  const [icon,paper,ink] = coverStyles.get(item.category) || ['✧','#ece8f6','#685782'];
+  cover.style.setProperty('--cover-paper',paper);
+  cover.style.setProperty('--cover-ink',ink);
+  const art = element('div','','cover-art');
+  art.append(element('span',icon,'cover-icon'),element('span',displayTitle(item),'cover-title'));
+  cover.append(art);
+  cover.setAttribute('aria-hidden','true');
+  const page = item.url && urlFrom(item.url);
+  const photo = item.imageUrl || youtubeThumbnail(page) || (!item.url && demoPhotos.get(item.id));
+  const show = photo => {
+    if (!photo) return;
+    const image = new Image(700,470);
+    image.loading = 'lazy';
+    image.alt = '';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    image.onerror = () => { image.remove(); cover.classList.remove('cover-photo'); };
+    cover.append(image);
+    image.onload = () => cover.classList.add('cover-photo');
+    showPhoto(image,photo);
+  };
+  if (item.type === 'ほしいもの' && productPreviewHosts.has(page?.hostname)) cover.classList.add('product-cover');
+  if (photo) show(photo);
+  return cover;
+}
+function photoCarousel(item, photos, album = false, className = '') {
+  const wrapper = element('div','','photo-carousel '+className);
+  const track = element('div','','photo-track');
+  let current = 0;
+  const move = index => {
+    current = (index+photos.length)%photos.length;
+    track.scrollTo({left:current*track.clientWidth});
+    updateControls();
+  };
+  for (const [index,url] of photos.entries()) {
+    const slide = element('div','','photo-slide');
+    if (album) {
+      const img = new Image();
+      img.alt = displayTitle(item)+' ('+(index+1)+' / '+photos.length+')';
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => slide.replaceChildren(element('p',t('写真を表示できませんでした。')));
+      showPhoto(img,url);
+      slide.append(img);
+    } else {
+      const open = element('button','');
+      open.type = 'button';
+      open.setAttribute('aria-label',t('アルバムを開く')+' · '+(index+1)+' / '+photos.length);
+      open.append(makeCover({...item,imageUrl:url}));
+      open.onclick = () => openPhotoAlbum(item,photos,index);
+      slide.append(open);
+    }
+    track.append(slide);
+  }
+  const tools = element('div','','photo-tools');
+  const previous = element('button','‹');
+  const next = element('button','›');
+  previous.type = next.type = 'button';
+  previous.setAttribute('aria-label',t('前の写真'));
+  next.setAttribute('aria-label',t('次の写真'));
+  const count = element('span','','photo-count');
+  function updateControls() {
+    count.textContent = (current+1)+' / '+photos.length;
+  }
+  previous.onclick = () => move(current-1);
+  next.onclick = () => move(current+1);
+  let touchStart;
+  let swiped = false;
+  track.addEventListener('pointerdown',event => {
+    swiped = false;
+    if (event.pointerType !== 'touch' || !event.isPrimary || photos.length < 2) return;
+    touchStart = {id:event.pointerId,x:event.clientX,y:event.clientY};
+  });
+  track.addEventListener('pointercancel',event => {
+    if (touchStart?.id === event.pointerId) touchStart = undefined;
+  });
+  track.addEventListener('pointerup',event => {
+    if (touchStart?.id !== event.pointerId) return;
+    const dx = event.clientX-touchStart.x;
+    const dy = event.clientY-touchStart.y;
+    touchStart = undefined;
+    if (Math.abs(dx) < 32 || Math.abs(dx) <= Math.abs(dy)) return;
+    swiped = true;
+    move(current+(dx < 0 ? 1 : -1));
+  });
+  track.addEventListener('click',event => {
+    if (!swiped || event.detail === 0) return;
+    swiped = false;
+    event.preventDefault();
+    event.stopPropagation();
+  },true);
+  track.addEventListener('scroll',() => {
+    if (!track.clientWidth) return;
+    current = Math.max(0,Math.min(photos.length-1,Math.round(track.scrollLeft/track.clientWidth)));
+    updateControls();
+  },{passive:true});
+  wrapper.addEventListener('keydown',event => {
+    if (!['ArrowLeft','ArrowRight'].includes(event.key) || photos.length < 2) return;
+    event.preventDefault();
+    move(current+(event.key==='ArrowRight' ? 1 : -1));
+  });
+  wrapper.append(track);
+  if (photos.length > 1) tools.append(previous,count,next);
+  if (!album) {
+    const open = element('button',t('写真を見る'));
+    open.type = 'button';
+    open.onclick = () => openPhotoAlbum(item,photos,current);
+    tools.append(open);
+  }
+  if (tools.childElementCount) wrapper.append(tools);
+  updateControls();
+  return {wrapper,move};
+}
+function openPhotoAlbum(item,photos,index) {
+  const gallery = photoCarousel(item,photos,true);
+  $('photoAlbumTitle').textContent = displayTitle(item);
+  $('photoAlbumContent').replaceChildren(gallery.wrapper);
+  $('photoAlbum').showModal();
+  gallery.move(index);
+}
+$('closePhotoAlbum').onclick = () => $('photoAlbum').close();
+$('photoAlbum').addEventListener('close',() => $('photoAlbumContent').replaceChildren());
+function cardPhotos(item,className = '') {
+  const photos = [item.imageUrl,...(item.extraImageUrls || [])].filter(Boolean);
+  return photos.length > 1 ? photoCarousel(item,photos,false,className).wrapper : makeCover(item,className);
+}
+function postEmbed(url) {
+  if (!url) return '';
+  const thread = threadsPost(url);
+  if (thread) return 'https://www.threads.com'+thread+'/embed';
+  const path = url.pathname;
+  const host = url.hostname;
+  if (instagram(url)) {
+    const post = path.match(/^\/(p|reel|reels|tv)\/([\w-]+)\/?$/);
+    if (post) return 'https://www.instagram.com/'+(post[1]==='reels'?'reel':post[1])+'/'+post[2]+'/embed/';
+  }
+  if (/(^|\.)tiktok\.com$/i.test(host)) {
+    const post = path.match(/\/video\/(\d+)\/?$/);
+    if (post) return 'https://www.tiktok.com/player/v1/'+post[1]+'?autoplay=0';
+  }
+  const id = youtubeId(url);
+  return id ? 'https://www.youtube-nocookie.com/embed/'+id : '';
+
+}
+function showPostPreview(url, justSaved = false) {
+  $('previewSaved').hidden = !justSaved;
+  const embed = postEmbed(url);
+  const pin = pinterestId(url);
+  if (!embed && !pin) return;
+  const frame = document.createElement('iframe');
+  frame.title=t('投稿のプレビュー');
+  frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.allowFullscreen=true;
+  if (pin) {
+    frame.setAttribute('sandbox','allow-scripts allow-popups');
+    frame.srcdoc = '<!doctype html><meta charset="utf-8"><a data-pin-do="embedPin" href="https://www.pinterest.com/pin/'+pin+'/"></a><script async src="https://assets.pinterest.com/js/pinit.js"><'+'/script>';
+  } else frame.src=embed;
+  $('previewOriginal').href=url.href;
+  $('previewFrame').replaceChildren(frame);
+  $('postPreview').showModal();
+}
+$('closePreview').onclick=()=>$('postPreview').close();
+$('postPreview').addEventListener('close',()=>$('previewFrame').replaceChildren());
+$('editorPreview').onclick=()=>showPostPreview(urlFrom(field('url').value));
+function cardIcon(label, path) {
+  const button = element('button','','card-icon');
+  button.type = 'button';
+  button.setAttribute('aria-label',t(label));
+  button.title = t(label);
+  const namespace = 'http://www.w3.org/2000/svg';
+  const icon = document.createElementNS(namespace,'svg');
+  icon.setAttribute('viewBox','0 0 24 24');
+  icon.setAttribute('aria-hidden','true');
+  icon.setAttribute('fill','none');
+  icon.setAttribute('stroke','currentColor');
+  icon.setAttribute('stroke-width','1.75');
+  icon.setAttribute('stroke-linecap','round');
+  icon.setAttribute('stroke-linejoin','round');
+  const shape = document.createElementNS(namespace,'path');
+  shape.setAttribute('d',path);
+  icon.append(shape);
+  button.append(icon);
+  return button;
+}
+function wantVoteButton(item, person = family?.memberId || $('person').value) {
+  return chip('♡ '+t(voteWords[item.type])+' '+item.votes.length,item.votes.includes(person),() => {
+    if (family) {
+      familyMutation('/api/vote',{id:item.id,vote:!item.votes.includes(person)},'投票を更新しました');
+      return;
+    }
+    const votes = item.votes.includes(person) ? item.votes.filter(vote => vote!==person) : [...item.votes,person];
+    const lastWantedAt = item.type === 'おでかけ' && !item.votes.includes(person) ? new Date().toISOString() : item.lastWantedAt;
+    const wantComments = {...item.wantComments};
+    if (!votes.includes(person)) delete wantComments[person];
+    commit(entries.map(entry => entry.id===item.id ? {...entry,votes,lastWantedAt,wantComments} : entry),t('投票を更新しました'));
+  });
+}
+function miraiBudgetLink(item, url = urlFrom(item.url || '')) {
+  const target = new URL('https://yumemayu.github.io/mirai/');
+  const draft = new URLSearchParams({from:'kondo',id:item.id,title:displayTitle(item).slice(0,80)});
+  if (url && url.href.length <= 2048) draft.set('url',url.href);
+  if (Number.isSafeInteger(item.price) && item.price > 0) draft.set('amount',String(item.price));
+  if (item.date) draft.set('date',item.date);
+  target.hash = draft.toString();
+  const budget = element('a',language === 'en' ? 'Plan a budget in Mirai' : 'みらいで予算を立てる');
+  budget.href = target.href;
+  budget.target = '_blank';
+  budget.rel = 'noopener noreferrer';
+  return budget;
+}
+function showMiraiHandoff(item) {
+  const dialog = element('dialog');
+  const title = element('h2',language === 'en' ? 'Outing saved' : '行く予定を保存しました');
+  title.id = 'miraiHandoffTitle';
+  dialog.setAttribute('aria-labelledby',title.id);
+  const description = element('p',language === 'en' ? 'You can plan a budget for this outing in Mirai.' : 'このお出かけの予算を「みらい」で立てられます。');
+  const actions = element('div','','actions');
+  const close = element('button',language === 'en' ? 'Close' : '閉じる');
+  close.type = 'button';
+  close.autofocus = true;
+  close.onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  actions.append(miraiBudgetLink(item),close);
+  dialog.append(title,description,actions);
+  document.body.append(dialog);
+  dialog.showModal();
+}
+function card(item) {
+  const url = item.url && urlFrom(item.url);
+  const video = url && videoSource(url);
+  const article = element('article','',video ? 'card video-card' : 'card');
+  const tier = item.type==='おでかけ' && pointsEnabled() && Object.hasOwn(tradingTiers,item.category) ? tradingTiers[item.category] : null;
+  if (tier) article.dataset.trading = tier[0];
+  article.id = 'entry-'+item.id;
+  article.tabIndex = -1;
+  const inside = element('div','','inside');
+  const added = element('time',language==='en' ? 'Added '+new Intl.DateTimeFormat('en',{month:'short',day:'numeric',timeZone:'Asia/Tokyo'}).format(new Date(item.added)) : addedFormat.format(new Date(item.added))+'追加');
+  added.dateTime=item.added;
+  const meta = element('small',t(item.category)+' · ');
+  meta.append(added);
+  const state = item.type === 'おでかけ' ? visitStatus(item) : null;
+  const visitDate = element('div','','visit-date');
+  if (state === 'visited') {
+    const date = new Date(item.visitedOn+'T00:00:00Z');
+    const knownDate = /^\d{4}-\d{2}-\d{2}$/.test(item.visitedOn || '') && Number.isFinite(date.getTime());
+    const dateText = knownDate
+      ? new Intl.DateTimeFormat(language,{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}).format(date)
+      : t('日付未設定');
+    const stamp = element(knownDate ? 'time' : 'strong',dateText);
+    if (knownDate) stamp.dateTime = item.visitedOn;
+    visitDate.append(element('small',t('行った')),stamp);
+  }
+  if (state === 'planned') meta.append(' · '+t('行く予定')+' '+(item.date || t('日程未定')));
+  else if (state !== 'visited' && item.date) meta.append(' · '+t('予定')+' '+item.date);
+  if (item.type==='おでかけ' && item.endsOn) meta.append(' · '+t('終了日')+' '+item.endsOn);
+  if (item.type==='おでかけ' && item.travelMinutes != null) meta.append(' · '+travelLabel(item.travelMinutes));
+  if (item.type==='ほしいもの' && Number.isSafeInteger(item.price)) meta.append(' · '+yen(item.price));
+  if (item.type==='ほしいもの' && wishlistPointsEnabled()) {
+    if (item.points != null || wishlistBudgetPoints(item.price) != null) meta.append(' · '+pointsFor(item)+'pt');
+    if (item.purchasedOn) {
+      const stamp = element('time',t('買った')+' '+item.purchasedOn);
+      stamp.dateTime = item.purchasedOn;
+      meta.append(' · ',stamp);
+    }
+  }
+  if (item.id.startsWith('demo-')) meta.append(' · '+t('サンプル'));
+  const tags = element('div','','row');
+  tags.append(...item.labels.map(label => element('span',displayLabel(item,label),'tag')));
+  const actions = element('div','','actions');
+  const person = family?.memberId || $('person').value;
+  actions.append(wantVoteButton(item,person));
+  if (state === 'candidate' && item.votes.includes(person) && (!family || family.supportsWantComments)) {
+    const comment = element('button',t(item.wantComments?.[person] ? 'ひとことを編集' : 'ひとことを書く'));
+    comment.onclick = () => openWantComment(item,person);
+    actions.append(comment);
+  }
+  if (state) {
+    if (state !== 'visited') {
+      const plan = element('button',state === 'planned' ? t('予定を変更') : t('行くに決める'));
+      plan.onclick = () => openVisit(item,'planned');
+      actions.append(plan);
+    }
+    const visit = element('button',state === 'visited' ? t('訪問記録を編集') : t('行った'));
+    visit.onclick = () => openVisit(item,'visited');
+    actions.append(visit);
+  }
+  if (item.type === 'ほしいもの' && wishlistPointsEnabled()) {
+    const purchase = element('button',t(item.purchasedOn ? '購入記録を編集' : '買った'));
+    purchase.onclick = () => openVisit(item,'purchased');
+    actions.append(purchase);
+  }
+  if (item.type === 'ほしいもの' && !item.imageUrl && familyEnabled && productPreviewHosts.has(url?.hostname)) {
+    const refresh = element('button',t('商品画像を取得'));
+    const feedback = element('span','','muted');
+    feedback.setAttribute('role','status');
+    refresh.onclick = async () => {
+      refresh.disabled = true;
+      feedback.textContent = '';
+      try {
+        const metadata = await lookupMetadata(url);
+        if (!metadata.imageUrl) {
+          feedback.textContent = t('商品画像を取得できませんでした。');
+          return;
+        }
+        const current = entries.find(entry => entry.id === item.id);
+        if (!current || current.url !== item.url || current.imageUrl) return;
+        const updated = {...current,imageUrl:metadata.imageUrl,
+          title:current.title === url.hostname ? metadata.title || current.title : current.title,
+          description:current.description || metadata.description || ''};
+        if (!await commit(entries.map(entry => entry === current ? updated : entry),'商品画像を保存しました')) {
+          feedback.textContent = t('商品画像を保存できませんでした。');
+        }
+      } finally { refresh.disabled = false; }
+    };
+    actions.append(refresh,feedback);
+  }
+  const edit = cardIcon('編集','M4 20l4-.8L20 7l-3-3L5 16z M15 6l3 3');
+  edit.onclick = () => openEditor(item);
+  const footer = element('div','','card-footer');
+  footer.append(edit);
+  if (postEmbed(url) || pinterestId(url)) {
+    const preview = element('button',t('投稿をプレビュー'));
+    preview.onclick=()=>showPostPreview(url);
+    actions.append(preview);
+  }
+  if (url) {
+    const share = cardIcon('LINEで送る','M12 15V3 M8 7l4-4 4 4 M7 11H5v10h14V11h-2');
+    share.onclick = () => showShare(item);
+    footer.append(share);
+  }
+  if (url) {
+    const link = element('a',video ? t('元の投稿で見る ↗') : t('元リンク ↗'));
+    link.href=url.href; link.target='_blank'; link.rel='noopener noreferrer';
+    actions.append(link);
+  }
+  if (state === 'planned') actions.append(miraiBudgetLink(item,url));
+  const title = element('h3',displayTitle(item));
+  if (item.regular) tags.prepend(element('span',t('定番'),'tag'));
+  const place = item.type === 'おでかけ' && item.outingPlace ? element('p','📍 '+item.outingPlace,'outing-place') : null;
+  const note = language === 'en' ? item.noteEn || item.noteJa : item.noteJa || item.noteEn;
+  const alternateTitle = language === 'en' ? item.titleEn && item.title : item.titleEn;
+  const alternateNote = language === 'en' ? item.noteEn && item.noteJa : item.noteJa && item.noteEn;
+  const languageDetails = element('details','');
+  languageDetails.lang = language === 'en' ? 'ja' : 'en';
+  const alternateLabel = element('summary',t(language === 'en' ? '日本語も見る' : '英語も見る'));
+  alternateLabel.lang = language;
+  languageDetails.append(alternateLabel);
+  if (alternateTitle && alternateTitle !== title.textContent) languageDetails.append(element('strong',alternateTitle));
+  if (alternateNote && alternateNote !== note) languageDetails.append(element('p',alternateNote));
+  const cardNotes = document.createDocumentFragment();
+  if (note) cardNotes.append(element('p',note,'muted link-description'));
+  if (languageDetails.childElementCount > 1) cardNotes.append(languageDetails);
+  if (video || postEmbed(url) || pinterestId(url)) {
+    const heading = element('div','','video-heading');
+    const icon = element('span','▶','cover video-mark');
+    icon.setAttribute('aria-hidden','true');
+    const text = element('div','');
+    text.append(element('small',t(video || linkSource(url))),title,meta);
+    if (place) text.append(place);
+    heading.append(icon,text);
+    const embed = postEmbed(url);
+    if (!item.imageUrl && embed.startsWith('https://www.instagram.com/reel/')) {
+      const media = element('div','','social-card-media');
+      const frame = document.createElement('iframe');
+      frame.title = t('投稿のプレビュー');
+      frame.loading = 'lazy';
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.allowFullscreen = true;
+      frame.src = embed;
+      media.append(frame);
+      inside.append(media);
+    } else {
+      inside.append(cardPhotos(item,'social-card-media'));
+    }
+    if (state === 'visited') inside.append(visitDate);
+    inside.append(heading,cardNotes);
+    if (tags.childElementCount) inside.append(tags);
+    article.append(inside);
+  } else {
+    if (state === 'visited') inside.append(visitDate);
+    inside.append(meta,title);
+    if (place) inside.append(place);
+    inside.append(cardNotes);
+    if (!note && item.description) inside.append(element('p',item.description,'muted link-description'));
+    if (tags.childElementCount) inside.append(tags);
+    article.append(cardPhotos(item),inside);
+  }
+  const comments = item.type === 'おでかけ' ? Object.values(item.wantComments || {}) : [];
+  if (comments.length) {
+    const notes = element('ul','','want-comments');
+    for (const comment of comments) notes.append(element('li',comment.name ? comment.name+' · '+comment.text : comment.text));
+    inside.append(notes);
+  }
+  if (tier) {
+    const cover = article.querySelector('.photo-carousel,.social-card-media,.cover');
+    if (cover) {
+      const frame = element('div','','trading-photo');
+      cover.replaceWith(frame);
+      frame.append(cover,element('span',t(item.category),'trading-category'),element('strong',pointsFor(item)+' pt','trading-points'));
+    }
+    const stars = element('div','★'.repeat(tier[1]),'trading-stars');
+    stars.setAttribute('aria-hidden','true');
+    inside.querySelector('h3')?.before(stars);
+  }
+  actions.append(footer);
+  article.append(actions);
+  return article;
+}
+let wantCommentTarget;
+function openWantComment(item,person) {
+  wantCommentTarget = {id:item.id,person};
+  $('wantCommentText').value = item.wantComments?.[person]?.text || '';
+  $('wantCommentStatus').textContent = '';
+  $('wantCommentDialog').showModal();
+}
+$('cancelWantComment').onclick = () => $('wantCommentDialog').close();
+$('wantCommentForm').onsubmit = async event => {
+  event.preventDefault();
+  const {id,person} = wantCommentTarget;
+  const item = entries.find(entry => entry.id === id);
+  if (!item?.votes.includes(person)) return;
+  const button = event.submitter;
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const comment = $('wantCommentText').value.trim();
+    const wantComments = {...item.wantComments};
+    if (comment) wantComments[person] = {name:person,text:comment};
+    else delete wantComments[person];
+    const message = t('変更を保存しました');
+    const saved = family
+      ? await familyMutation('/api/vote',{id,vote:true,comment},message)
+      : await commit(entries.map(entry => entry.id===id ? {...entry,wantComments} : entry),message);
+    if (saved) $('wantCommentDialog').close();
+    else $('wantCommentStatus').textContent = t('接続できませんでした。時間をおいて再度お試しください。');
+  } finally { button.disabled = false; }
+};
+async function commit(next, message) {
+  if (family) return familyMutation('/api/card',{item:next.find(item=>!entries.includes(item))},message);
+  const previous = entries;
+  entries = next;
+  if (!saveState()) { entries=previous; return false; }
+  saved.entries = entries;
+  $('status').textContent=t(message);
+  render();
+  return true;
+}
+function openVisit(item, status) {
+  visitTarget = {item,status,recordId:crypto.randomUUID()};
+  const purchasing = status === 'purchased';
+  const recording = status === 'visited' || purchasing;
+  $('visitTitle').textContent = purchasing ? t('買った日を記録') : recording ? t('行った日を記録') : t('行くに決める');
+  $('visitDateLabel').textContent = purchasing ? t('買った日') : recording ? t('行った日') : t('予定日（任意）');
+  const date = $('visitDate');
+  date.required = recording;
+  date.max = recording ? todayInJapan() : '';
+  date.min = '';
+  date.value = purchasing ? item.purchasedOn || todayInJapan() : recording ? item.visitedOn || todayInJapan() : item.date || '';
+  $('resetVisit').textContent = purchasing ? t('ほしいものに戻す') : t('候補に戻す');
+  $('resetVisit').hidden = purchasing ? !item.purchasedOn : visitStatus(item) === 'candidate';
+  $('visitError').textContent = '';
+  $('visitDialog').showModal();
+}
+async function updateVisit(status) {
+  const {item,recordId} = visitTarget;
+  const date = $('visitDate').value;
+  if (visitTarget.status === 'purchased') {
+    const purchasedOn = status === 'purchased' ? date : '';
+    if (!await commit(entries.map(entry => entry.id===item.id ? {...entry,purchasedOn} : entry),
+      purchasedOn ? '買った日を記録しました' : 'ほしいものに戻しました')) {
+      $('visitError').textContent = t('保存できませんでした。');
+      return;
+    }
+    $('visitDialog').close();
+    if ($('monthlyPlanDialog').open) renderMonthlyPlan();
+    return;
+  }
+  const changes = {visitStatus:status};
+  if (status === 'planned') changes.date = date;
+  if (status === 'visited') changes.visitedOn = date;
+  if (status === 'candidate') changes.date = '';
+  if (status !== 'visited') changes.visitedOn = '';
+  const previousFilter = visitFilter;
+  if (visitFilter !== 'all') visitFilter = status;
+  const repeat = status === 'visited' && item.regular && visitStatus(item) !== 'visited';
+  const next = repeat ? [...entries,{...item,id:recordId,version:undefined,regular:false,
+    recurringSourceId:item.id,votes:[],wantComments:undefined,added:new Date().toISOString(),date:'',...changes}]
+    : entries.map(entry => entry.id===item.id ? {...entry,...changes} : entry);
+  if (!await commit(next,
+    status==='visited' ? t('行った日を記録しました') : status==='planned' ? t('行く予定に追加しました') : t('候補に戻しました'))) {
+    visitFilter = previousFilter;
+    $('visitError').textContent = t('保存できませんでした。');
+    return;
+  }
+  $('visitDialog').close();
+  if ($('monthlyPlanDialog').open) renderMonthlyPlan();
+  if (status === 'planned' && visitStatus(item) === 'candidate') {
+    const saved = entries.find(entry => entry.id === item.id);
+    if (saved && visitStatus(saved) === 'planned') showMiraiHandoff(saved);
+  }
+}
+$('visitForm').onsubmit = event => { event.preventDefault(); updateVisit(visitTarget.status); };
+$('cancelVisit').onclick = () => $('visitDialog').close();
+$('resetVisit').onclick = () => updateVisit('candidate');
+function options(select, values, current) {
+  select.replaceChildren(...values.map(value => new Option(t(value),value)));
+  select.value=current;
+}
+let suggestEditorCategory = false;
+const outingCategoryRules = [
+  ['美術館', /美術館|彫刻の森|art[\s-]*museum|art[\s-]*gallery/iu],
+  ['アクティビティ', /体験工房|ジップライン|ワークショップ|zip[\s-]*line|workshop/iu],
+  ['室内施設', /屋内|室内|室内遊び場|indoor|キッズパーク/iu],
+  ['プレイグラウンド', /プレイグラウンド|遊び場|遊具|アスレチック|playground/iu],
+  ['旅行', /ホテル|旅館|温泉|宿泊|hotel|ryokan|onsen|jalan\.net/iu],
+  ['公園', /公園|(?:^|[\s/.-])park(?:$|[\s/.-])/iu],
+  ['カフェ・ごはん', /カフェ|レストラン|cafe|restaurant/iu],
+  ['イベント', /イベント|イルミネーション|企画展|フェス|illumination|events?/iu],
+  ['買い物', /ショッピング|アウトレット|shopping|outlet/iu]
+];
+function suggestOutingCategory(url, title, choices) {
+  let path = url ? url.hostname+' '+url.pathname : '';
+  try { path = decodeURIComponent(path); } catch {}
+  const sources = [title,path];
+  for (const source of sources) {
+    const match = outingCategoryRules.find(([name,pattern]) => choices.includes(name) && pattern.test(source));
+    if (match) return match[0];
+  }
+  return '未分類';
+}
+function decorateCategoryPick(button,cardType,categoryName) {
+  const tier = cardType === 'おでかけ' && pointsEnabled() && Object.hasOwn(tradingTiers,categoryName) ? tradingTiers[categoryName] : null;
+  if (!tier) {
+    delete button.dataset.trading;
+    return;
+  }
+  button.dataset.trading = tier[0];
+  button.append(element('span',outingPoints[categoryName]+' pt','pick-points'));
+}
+function markEditorCategory() {
+  const selected = field('category').value;
+  for (const button of $('editorCategoryButtons').children) {
+    button.setAttribute('aria-pressed',String(button.value === selected));
+  }
+}
+function setEditorCategories(values, selected) {
+  const select = field('category');
+  if (editing?.type === field('type').value && selected === editing.category && !values.includes(selected)) values = [...values,selected];
+  options(select,values,values.includes(selected) ? selected : '未分類');
+  $('editorCategoryButtons').replaceChildren(...values.map(value => {
+    const button = element('button',null,'category-pick');
+    button.type = 'button';
+    button.value = value;
+    button.append(element('span',t(value),'category-pick-label'));
+    decorateCategoryPick(button,field('type').value,value);
+    button.onclick = () => {
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+    return button;
+  }));
+  markEditorCategory();
+}
+function updateCategorySuggestion() {
+  if (!suggestEditorCategory || field('type').value !== 'おでかけ') return;
+  field('category').value = suggestOutingCategory(urlFrom(field('url').value),field('title').value,groups['おでかけ']);
+  field('points').value = outingPoints[field('category').value] ?? 0;
+  $('initialCardPoints').value = field('points').value;
+  markEditorCategory();
+}
+field('category').onchange = () => {
+  suggestEditorCategory = false;
+  field('points').value = outingPoints[field('category').value] ?? 0;
+  $('initialCardPoints').value = field('points').value;
+  markEditorCategory();
+};
+field('title').oninput = updateCategorySuggestion;
+function syncTravelField() {
+  const show = field('type').value==='おでかけ';
+  const canEnd = show && (!family || family.supportsOutingEndDates);
+  $('endsOnField').hidden = !canEnd;
+  field('endsOn').disabled = !canEnd;
+  const showPlace = show && (!family || family.supportsOutingPlace);
+  $('outingPlaceField').hidden = !showPlace;
+  field('outingPlace').disabled = !showPlace;
+  $('outingPointsField').hidden = !show || !pointsEnabled();
+  field('points').disabled = !show || !pointsEnabled();
+  $('regularOutingField').hidden = !show || !monthlyPlansEnabled();
+  field('regular').disabled = !show || !monthlyPlansEnabled();
+  $('newCardPoints').hidden = !show || !pointsEnabled() || !$('editorContent').hidden;
+  $('travelField').hidden = !show;
+  field('travelMinutes').disabled = !show;
+  const wishlist = field('type').value==='ほしいもの';
+  $('priceField').hidden = !wishlist;
+  field('price').disabled = !wishlist;
+  $('wishlistPointsField').hidden = !wishlist || !wishlistPointsEnabled();
+  field('wishlistPoints').disabled = !wishlist || !wishlistPointsEnabled();
+  updateWishlistEstimate();
+}
+function updateWishlistEstimate() {
+  const points = wishlistBudgetPoints(field('price').valueAsNumber);
+  field('wishlistPoints').placeholder = t('自動') + (points === null ? '' : ' · '+points+'pt');
+}
+field('price').oninput = updateWishlistEstimate;
+field('type').onchange = () => {
+  setEditorCategories(groups[field('type').value],'未分類');
+  suggestEditorCategory = !editing;
+  updateCategorySuggestion();
+  syncTravelField();
+};
+form.addEventListener('invalid', event => {
+  const details = $('editorDetails');
+  if (details.contains(event.target)) details.open=true;
+}, true);
+const localPlansKey = 'kondo-family-trial:kondo-monthly-plans';
+let localPlans = {};
+try { localPlans = JSON.parse(localStorage.getItem(localPlansKey)) || {}; } catch {}
+const planCategories = Object.keys(outingPoints);
+let planMonth;
+let planDraft;
+let planVersion;
+let planDirty;
+function loadMonthlyPlan(month) {
+  planMonth = month;
+  const plan = (family ? family.plans : localPlans)?.[month];
+  planVersion = plan?.version || 0;
+  planDraft = Object.fromEntries(planCategories.map(category=>[category,[...(plan?.slots?.[category] || [])]]));
+  planDirty = false;
+  $('planEditor').open = !Object.values(planDraft).some(picks=>picks.length);
+  if ($('specialPlan')) $('specialPlan').open = false;
+  $('planNotice').textContent = '';
+  renderMonthlyPlan();
+}
+function planSlotPoints(item,category) { return item ? pointsFor(item) : outingPoints[category]; }
+function renderMonthlyPlan() {
+  const byId = new Map(entries.map(item=>[item.id,item]));
+  const visits = entries.filter(item=>item.type==='おでかけ' && visitStatus(item)==='visited' && item.visitedOn?.slice(0,7)===planMonth);
+  const actual = monthlyActual(planMonth);
+  const selected = Object.values(planDraft).flat().filter(Boolean);
+  let estimated = 0;
+  const miniCards = [];
+  const rows = planCategories.map(category=>{
+    const picks = planDraft[category];
+    const row = element('section',null,'plan-category');
+    row.dataset.trading = tradingTiers[category][0];
+    row.append(element('h4',t(category)+' · '+outingPoints[category]+'pt'));
+    const add = element('button','＋ '+t('枠を追加'),'plan-add');
+    add.type = 'button';
+    add.disabled = picks.length>=20;
+    add.onclick = () => {
+      picks.push('');
+      planDirty = true;
+      renderMonthlyPlan();
+      $('planSlots').querySelector('[data-category="'+category+'"] .plan-slot:last-child select')?.focus();
+    };
+    row.dataset.category = category;
+    row.append(add);
+    picks.forEach((id,index)=>{
+      const item = byId.get(id);
+      const points = planSlotPoints(item,category);
+      estimated += points;
+      const preview = element('article',null,'plan-mini');
+      preview.dataset.trading = tradingTiers[category][0];
+      const copy = element('div',null,'plan-mini-copy');
+      copy.append(element('small',t(category)+' · '+points+'pt'),
+        element('strong',item ? displayTitle(item) : t('行き先未定')));
+      if (item?.outingPlace) copy.append(element('span',item.outingPlace));
+      const date = item?.visitedOn || item?.date;
+      if (date) copy.append(element('small',date));
+      preview.append(makeCover(item || {id:'',category,title:t('行き先未定')}),copy);
+      miniCards.push(preview);
+      const choices = entries.filter(entry=>entry.type==='おでかけ' && entry.category===category &&
+        (entry.id===id || (visitStatus(entry)!=='visited' && (entry.regular || !selected.includes(entry.id)))));
+      const line = element('div','','row plan-slot');
+      const select = document.createElement('select');
+      select.setAttribute('aria-label',t(category)+' '+(index+1));
+      select.add(new Option(t('カードを選ぶ'),''));
+      for (const entry of choices) select.add(new Option(displayTitle(entry)+' · ♡ '+entry.votes.length+(entry.regular ? ' · '+t('定番') : ''),entry.id));
+      if (id && !choices.some(entry=>entry.id===id)) select.add(new Option(item ? displayTitle(item) : t('日付未設定'),id));
+      select.value = id;
+      select.onchange = () => {
+        picks[index] = select.value;
+        planDirty = true;
+        renderMonthlyPlan();
+      };
+      line.append(select);
+      const remove = element('button',t('枠を外す'));
+      remove.type = 'button';
+      remove.onclick = () => {
+        picks.splice(index,1);
+        planDirty = true;
+        renderMonthlyPlan();
+        $('planSlots').querySelector('[data-category="'+category+'"] .plan-add')?.focus();
+      };
+      line.append(remove);
+      if (item) {
+        const occurrences = picks.slice(0,index+1).filter(pick=>pick===id).length;
+        const completed = item.regular ? visits.filter(visit=>visit.recurringSourceId===id).length >= occurrences
+          : visitStatus(item)==='visited';
+        const record = element('button',t('行った'));
+        record.disabled = completed || planDirty || planMonth > todayInJapan().slice(0,7);
+        record.onclick = () => {
+          openVisit(item,'visited');
+          const date = $('visitDate');
+          date.min = planMonth+'-01';
+          const [year,month] = planMonth.split('-').map(Number);
+          const end = planMonth+'-'+new Date(year,month,0).getDate();
+          date.max = end < todayInJapan() ? end : todayInJapan();
+          date.value = todayInJapan().startsWith(planMonth) ? todayInJapan() : date.min;
+        };
+        if (completed) copy.append(element('small','✓ '+t('行った')));
+        else copy.append(record);
+      }
+      row.append(line);
+    });
+    return row;
+  });
+  const special = element('details');
+  special.id = 'specialPlan';
+  special.open = Boolean($('specialPlan')?.open || planDraft['海外旅行'].length);
+  special.append(element('summary','✦ '+t('特別な旅行')),rows[planCategories.indexOf('海外旅行')]);
+  $('planOverview').replaceChildren(...miniCards);
+  $('planOverview').hidden = miniCards.length === 0;
+  $('planSlots').replaceChildren(...rows.filter((row,index)=>planCategories[index]!=='海外旅行'),special);
+  $('planTotals').textContent = t('計画')+' '+estimated+'pt / '+t('目標')+' '+MONTHLY_POINT_GOAL+'pt · '+t('実績')+' '+actual+'pt · '+
+    (estimated>=MONTHLY_POINT_GOAL ? '✓ '+t('目標達成') : t('目標まで')+' '+(MONTHLY_POINT_GOAL-estimated)+'pt');
+  $('planTotals').toggleAttribute('data-goal',estimated>=MONTHLY_POINT_GOAL);
+  $('savePlan').disabled = !planDirty;
+  if (planDirty) $('planNotice').textContent = t('保存してから記録できます。');
+}
+$('openMonthlyPlan').onclick = () => {
+  const month = todayInJapan().slice(0,7);
+  $('planMonth').value = month;
+  loadMonthlyPlan(month);
+  $('monthlyPlanDialog').showModal();
+};
+$('planMonth').onchange = () => {
+  const input = $('planMonth');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.value) ||
+      (planDirty && !confirm(t('この月の計画を読み直しますか？未保存の変更は破棄されます。')))) {
+    input.value = planMonth;
+    return;
+  }
+  loadMonthlyPlan(input.value);
+};
+$('closePlan').onclick = () => {
+  if (!planDirty || confirm(t('この月の計画を読み直しますか？未保存の変更は破棄されます。'))) $('monthlyPlanDialog').close();
+};
+$('monthlyPlanDialog').addEventListener('cancel',event=>{
+  if (planDirty && !confirm(t('この月の計画を読み直しますか？未保存の変更は破棄されます。'))) event.preventDefault();
+});
+$('savePlan').onclick = async () => {
+  if (!planDirty || $('savePlan').disabled) return;
+  $('savePlan').disabled = true;
+  $('planMonth').disabled = true;
+  $('planSlots').inert = true;
+  $('planOverview').inert = true;
+  try {
+    const month = planMonth;
+    if (family) {
+      if (!await familyMutation('/api/savePlan',{month,slots:planDraft,version:planVersion},'計画を保存しました。')) throw Error('plan');
+    } else {
+      const saved = {...localPlans,[month]:{version:planVersion+1,slots:planDraft}};
+      localStorage.setItem(localPlansKey,JSON.stringify(saved));
+      localPlans = saved;
+    }
+    if (planMonth===month) {
+      loadMonthlyPlan(month);
+      $('planNotice').textContent = t('計画を保存しました。');
+    }
+  } catch {
+    $('savePlan').disabled = false;
+    $('planNotice').textContent = t('計画を保存できませんでした。');
+  } finally {
+    $('planMonth').disabled = false;
+    $('planSlots').inert = false;
+    $('planOverview').inert = false;
+  }
+};
+function monthlyPlansEnabled() { return !family || Boolean(family.supportsMonthlyPlans); }
+function setEditorStep(content) {
+  $('editorContent').hidden = !content;
+  $('editorSave').hidden = !content;
+  $('editorSave').disabled = !content;
+  $('editorNext').hidden = content;
+  $('newCardPoints').hidden = content || field('type').value !== 'おでかけ' || !pointsEnabled();
+  $('initialCardPoints').value = field('points').value;
+}
+let editorPhotoRequest=0;
+function resetEditorPhoto(){
+  editorPhotoRequest++;
+  const url=urlFrom(field('url').value);
+  $('editorPhotoSuggestion').hidden=url?.protocol!=='https:';
+  $('findEditorPhoto').disabled=false;
+  $('findEditorPhoto').textContent=language==='en'?'Find a cover image':'画像候補を探す';
+  $('useEditorPhoto').textContent=language==='en'?'Use this image':'この画像を使う';
+  $('editorPhotoChoice').hidden=true;
+  $('editorPhotoImage').removeAttribute('src');
+  $('editorPhotoStatus').textContent='';
+}
+function officialCover(url){
+  if(url.origin==='https://kamenoi-hotels.com'&&/^\/atami(?:\/|$)/.test(url.pathname))
+    return 'https://kamenoi-hotels.com/atami/common/img/ogp/ogp.webp';
+  if(url.origin==='https://www.itoenhotel.com'&&/^\/(?:hoteloonoya|oonoya)(?:\/|$)/.test(url.pathname))
+    return 'https://www.itoenhotel.com/images/ogp.jpg';
+  return '';
+}
+async function findEditorPhoto(){
+  resetEditorPhoto();
+  const url=urlFrom(field('url').value);
+  if(url?.protocol!=='https:')return;
+  const version=editorPhotoRequest;
+  const active=()=>version===editorPhotoRequest&&$('editor').open;
+  const status=$('editorPhotoStatus'),button=$('findEditorPhoto');
+  button.disabled=true;
+  status.textContent=language==='en'?'Looking for an image…':'画像候補を探しています…';
+  const cover=officialCover(url)||youtubeThumbnail(url)||(await lookupMetadata(url)).imageUrl;
+  if(!active())return;
+  button.disabled=false;
+  const image=$('editorPhotoImage');
+  const noImage=()=>{if(active())status.textContent=language==='en'?'No image found. You can paste an image URL below.':'画像が見つかりませんでした。下の欄に写真のURLを入力できます。'};
+  if(!cover){noImage();return;}
+  image.onload=()=>{if(active()){$('editorPhotoChoice').hidden=false;status.textContent='';}};
+  image.onerror=noImage;
+  $('useEditorPhoto').onclick=()=>{
+    if(!active())return;
+    field('imageUrl').value=cover;
+    status.textContent=language==='en'?'Image selected. Save the card to apply.':'画像を選びました。カードを保存すると反映されます。';
+  };
+  image.src=cover;
+}
+$('findEditorPhoto').onclick=findEditorPhoto;
+$('editorNext').onclick = () => {
+  const initial = $('initialCardPoints');
+  if (!$('newCardPoints').hidden && !initial.reportValidity()) return;
+  if (!$('newCardPoints').hidden) field('points').value = initial.value;
+  suggestEditorCategory = false;
+  setEditorStep(true);
+  $('editorDetails').open = true;
+  field('title').focus();
+  if(!field('imageUrl').value)void findEditorPhoto();
+};
+function openEditor(item) {
+  editing=item || null;
+  suggestEditorCategory = !item && (category==='すべて' || category==='未分類');
+  form.reset();
+  $('privatePhotoFile').hidden=!family?.supportsPrivateImages;
+  $('editorDetails').open=Boolean(item);
+  $('deleteCard').hidden = !item || Boolean(family && (!family.owner || !family.supportsCardDeletion));
+  $('error').textContent='';
+  $('source').textContent='';
+  $('editTitle').textContent=item ? t('リンクを編集') : t('カードを追加');
+  options(field('type'),Object.keys(groups),item?.type || type);
+  setEditorCategories(groups[field('type').value],item?.category || (category==='すべて' ? '未分類' : category));
+  field('url').value=item?.url || '';
+  field('url').required=Boolean(family && !family.supportsMonthlyPlans);
+  field('title').value=item?.title || '';
+  $('cardLanguageFields').hidden = Boolean(family && !family.supportsCardLanguages);
+  for (const key of ['titleEn','noteJa','noteEn']) field(key).value = item?.[key] || '';
+  field('imageUrl').value=item?.imageUrl || '';
+  resetEditorPhoto();
+  $('extraPhotoFields').hidden = Boolean(family && !family.supportsCardGallery);
+  $('extraPhotoFields').open = Boolean(item?.extraImageUrls?.length);
+  for (const [i,key] of ["imageUrl2","imageUrl3","imageUrl4","imageUrl5"].entries()) field(key).value = item?.extraImageUrls?.[i] || '';
+  field('labels').value=item?.labels.join('、') || '';
+  field('date').value=item?.date || '';
+  field('endsOn').value=item?.endsOn || '';
+  field('regular').checked = Boolean(item?.regular);
+  field('points').value = item ? pointsFor(item) : outingPoints[field('category').value] ?? 0;
+  field('outingPlace').value = item?.outingPlace || '';
+  field('travelMinutes').value=item?.travelMinutes ?? '';
+  field('price').value=item?.price ?? '';
+  field('wishlistPoints').value=item?.wishlistPointsManual ? item.points : '';
+  syncTravelField();
+  field('url').dispatchEvent(new Event('input'));
+  setEditorStep(Boolean(item));
+  $('editor').showModal();
+}
+$('deleteCard').onclick = async () => {
+  const item = editing;
+  const button = $('deleteCard');
+  if (!item || !window.confirm(t('このカードを削除しますか？')+'\n'+displayTitle(item))) return;
+  button.disabled = true;
+  try {
+    const message = 'カードを削除しました';
+    const deleted = family
+      ? await familyMutation('/api/deleteCard',{id:item.id,version:item.version},message)
+      : await commit(entries.filter(entry => entry.id !== item.id),message);
+    if (editing !== item || !$('editor').open) return;
+    if (deleted) $('editor').close();
+    else $('error').textContent = t('カードを削除できませんでした。');
+  } finally { button.disabled = false; }
+};
+field('url').oninput = () => {
+  resetEditorPhoto();
+  const url = urlFrom(field('url').value);
+  $('source').textContent = url ? t(linkSource(url)) : '';
+  $('editorPreview').hidden = !(postEmbed(url) || pinterestId(url));
+  updateCategorySuggestion();
+};
+form.onsubmit = async event => {
+  event.preventDefault();
+  const raw = field('url').value.trim();
+  const url = urlFrom(raw);
+  if (!$('editorContent').hidden && !raw && !field('title').value.trim() && !field('titleEn').value.trim()) {
+    $('error').textContent=t('リンクなしのカードにはタイトルを入力してください。');
+    field('title').focus();
+    return;
+  }
+  if ($('editorContent').hidden) { $('editorNext').click(); return; }
+  if ((field('url').required || raw) && !url) {
+    $('error').textContent=t('http または https のリンクを入力してください。');
+    return;
+  }
+  const duplicate = url && entries.find(entry => entry.id!==editing?.id && entry.url && canonical(new URL(entry.url))===canonical(url));
+  if (duplicate) { $('error').textContent=t('このリンクは登録済みです。'); return; }
+  const selectedPhoto=family?.supportsPrivateImages?field('privatePhoto').files[0]:null;
+  if(selectedPhoto&&(!['image/jpeg','image/png','image/webp'].includes(selectedPhoto.type)||selectedPhoto.size>2097152)){
+    $('error').textContent=language==='en'?'Choose a JPEG, PNG or WebP under 2 MB.':'JPEG・PNG・WebPの2MB以下の写真を選んでください。';
+    return;
+  }
+  const photoKeys = $('extraPhotoFields').hidden ? ['imageUrl'] : ['imageUrl','imageUrl2','imageUrl3','imageUrl4','imageUrl5'];
+  const photoUrls = [];
+  for (const key of photoKeys) {
+    const rawImage = field(key).value.trim();
+    if (!rawImage) continue;
+    const image = urlFrom(rawImage);
+    if (!/^https:\/\//i.test(rawImage) || image?.protocol !== 'https:' ||
+        /[\s\\<>]/.test(rawImage) || image.href.length > 2500) {
+      $('editorDetails').open = true;
+      if (key !== 'imageUrl') $('extraPhotoFields').open = true;
+      $('error').textContent = t('写真には https の画像URLを入力してください。');
+      field(key).focus();
+      return;
+    }
+    if (!photoUrls.includes(image.href)) photoUrls.push(image.href);
+  }
+  const minutes = field('travelMinutes').valueAsNumber;
+  const item = {
+    imageUrl: photoUrls[0] || youtubeThumbnail(url),
+    ...(photoKeys.length > 1 ? {extraImageUrls:photoUrls.slice(1)} : {}),
+    description: editing?.url === url?.href ? editing?.description || '' : '',
+    price:field('type').value==='ほしいもの' && Number.isSafeInteger(field('price').valueAsNumber) ? field('price').valueAsNumber : null,
+    ...(!field('regular').disabled ? {regular:field('regular').checked} : {}),
+    ...(field('outingPlace').disabled ? {} : {outingPlace:field('outingPlace').value.trim()}),
+    ...(!field('points').disabled ? {points: Number.isInteger(field('points').valueAsNumber) ? field('points').valueAsNumber : outingPoints[field('category').value] ?? 0} : {}),
+    ...(field('endsOn').disabled ? {} : {endsOn:field('endsOn').value}),
+    travelMinutes:field('type').value==='おでかけ' && Number.isInteger(minutes) && minutes>=0 ? minutes : null,
+    id:editing?.id || crypto.randomUUID(),version:editing?.version,
+    title:field('title').value.trim() || field('titleEn').value.trim() || (url && (videoSource(url) || instagram(url) || threadsPost(url) ? (language==='en' ? t(linkSource(url))+' post' : linkSource(url)+'の投稿') : url.hostname)) || t('タイトル未設定'),
+    url:url?.href || '',type:field('type').value,category:field('category').value,
+    labels:[...new Set(field('labels').value.split(/[,、，]/).map(label => label.trim()).filter(Boolean))],
+    votes:editing?.votes || [],added:editing?.added || new Date().toISOString(),date:field('date').value
+  };
+  if (!$('cardLanguageFields').hidden) {
+    for (const key of ['titleEn','noteJa','noteEn']) item[key] = field(key).value.trim();
+  }
+  if (item.type === 'ほしいもの' && wishlistPointsEnabled()) {
+    const manual = field('wishlistPoints').valueAsNumber;
+    item.wishlistPointsManual = Number.isInteger(manual);
+    item.points = item.wishlistPointsManual ? manual : wishlistBudgetPoints(item.price);
+    item.purchasedOn = editing?.type === 'ほしいもの' ? editing.purchasedOn || '' : '';
+  }
+  if (item.type === 'おでかけ' && editing?.type === 'おでかけ') {
+    item.visitStatus = visitStatus(editing) === 'visited' ? 'visited' : item.date ? 'planned' : visitStatus(editing);
+    item.visitedOn = editing.visitedOn || '';
+  }
+  const submit = event.submitter || form.querySelector('button.primary');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  const submitLabel = submit.textContent;
+  const isNew = !editing;
+  submit.textContent = t('保存中…');
+  try {
+    const needsMetadata = url && (!editing || editing.url !== url.href);
+    const productMetadata = needsMetadata && familyEnabled && url.protocol === 'https:' &&
+      !url.port && productPreviewHosts.has(url.hostname);
+    if (needsMetadata && !productMetadata) {
+      const currentEdit = editing;
+      const metadata = await lookupMetadata(url);
+      if (!$('editor').open || editing !== currentEdit || field('url').value.trim() !== raw) return;
+      item.title = field('title').value.trim() || metadata.title || item.title;
+      item.imageUrl ||= metadata.imageUrl || '';
+      item.description = metadata.description || '';
+    }
+    
+    if(selectedPhoto){
+      try{
+        let data;
+        if(selectedPhoto){
+          data=await new Promise((resolve,reject)=>{
+            const reader=new FileReader();
+            reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+            reader.onerror=()=>reject(reader.error);
+            reader.readAsDataURL(selectedPhoto);
+          });
+        }
+        const result=await requestFamily('/api/storeImage',{data});
+        if(!$('editor').open||field('url').value.trim()!==raw)return;
+        item.imageUrl=result.reference;
+      }catch{
+        $('error').textContent=language==='en'?'The photo could not be saved. Please try again.':'写真を保存できませんでした。もう一度お試しください。';
+        return;
+      }
+    }
+    const next = editing ? entries.map(entry => entry.id===item.id ? item : entry) : [...entries,item];
+    if (!await commit(next,editing ? t('変更を保存しました') : t('リンクを保存しました'))) {
+      $('error').textContent=t('保存できませんでした。ブラウザの保存設定を確認してください。');
+      return;
+    }
+    type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
+    $('editor').close(); render();
+    const card = $('entry-'+item.id);
+    if (card) {
+      card.dataset.highlight = '';
+      card.focus({preventScroll:true});
+      card.scrollIntoView({block:'start'});
+      if (isNew) {
+        card.classList.add('just-saved');
+        setTimeout(() => {
+          card.classList.remove('just-saved');
+          delete card.dataset.highlight;
+        },2600);
+      }
+    }
+    if (isNew && (postEmbed(url) || pinterestId(url))) showPostPreview(url,true);
+    else if (isNew) showSaveToast();
+    if (productMetadata) {
+      const savedCard = entries.find(entry => entry.id === item.id);
+      if (savedCard) void fillProductPreview(savedCard,url);
+    }
+  } finally {
+    submit.disabled = false;
+    submit.textContent = submitLabel;
+  }
+};
+let saveToastTimer;
+function showSaveToast() {
+  const toast = $('saveToast');
+  clearTimeout(saveToastTimer);
+  toast.replaceChildren(element('div',t('登録しました'),'save-feedback'));
+  saveToastTimer = setTimeout(() => toast.replaceChildren(),2600);
+}
+$('recordPast').onclick = () => {
+  $('pastForm').reset();
+  $('pastError').textContent='';
+  $('pastDate').max=todayInJapan();
+  $('pastDate').value=todayInJapan();
+  options($('pastCategory'),groups['おでかけ'],'未分類');
+  $('pastDialog').showModal();
+};
+$('pastCancel').onclick = () => $('pastDialog').close();
+$('openPastList').onclick = () => {
+  $('pastDialog').close();
+  $('visitedList').click();
+};
+$('pastForm').onsubmit = async event => {
+  event.preventDefault();
+  const title = $('pastPlace').value.trim();
+  if (!title) { $('pastError').textContent=t('場所の名前を入力してください。'); return; }
+  const submit = event.submitter;
+  if (submit) submit.disabled=true;
+  try {
+    const url = new URL('https://www.google.com/maps/search/');
+    url.searchParams.set('api','1');
+    url.searchParams.set('query',title);
+    const item = {
+      id:crypto.randomUUID(), title, url:url.href, type:'おでかけ', category:$('pastCategory').value,
+      ...(pointsEnabled() ? {points:outingPoints[$('pastCategory').value] ?? 0} : {}),
+      labels:[], votes:[], added:new Date().toISOString(), date:'',
+      visitStatus:'visited', visitedOn:$('pastDate').value
+    };
+    if (!await commit([...entries,item],'行った日を記録しました')) {
+      $('pastError').textContent=t('保存できませんでした。');
+      return;
+    }
+    $('pastDialog').close();
+    $('visitedList').click();
+  } finally { if (submit) submit.disabled=false; }
+};
+$('add').onclick = () => openEditor();
+$('cancel').onclick = () => $('editor').close();
+$('settings').onclick = () => { setTheme(); $('preferences').showModal(); };
+$('prefsForm').onsubmit = () => {
+  themes[$('person').value]={color:pref.color.value,pattern:pref.pattern.value};
+  saveState(); setTheme();
+};
+$('sort').onchange = () => render();
+$('person').onchange = () => { setTheme(); render(); };
+const cardPrefix = '#card=';
+function pageLink(value) {
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(url.hostname)) return null;
+  url.search = '';
+  url.hash = '';
+  return url;
+}
+function shareCardLink(page, item) {
+  if (!page) return null;
+  const payload = {
+    title: item.title.slice(0,120), url: item.url, type: item.type, category: item.category,
+    labels: item.labels.slice(0,12).map(label => label.slice(0,40))
+  };
+  const url = new URL(page.href);
+  url.hash = cardPrefix + encodeURIComponent(JSON.stringify(payload));
+  return url.href.length <= 1800 ? url.href : null;
+}
+function readSharedCard(hash) {
+  if (!hash.startsWith(cardPrefix) || hash.length > 1800) return null;
+  try {
+    const item = JSON.parse(decodeURIComponent(hash.slice(cardPrefix.length)));
+    if (!item || typeof item.url !== 'string' || !Object.hasOwn(groups,item.type) || !groups[item.type].includes(item.category)) return null;
+    const url = urlFrom(item.url);
+    if (!url || typeof item.title !== 'string' || !Array.isArray(item.labels)) return null;
+    const labels = item.labels.filter(label => typeof label === 'string').slice(0,12).map(label => label.slice(0,40));
+    return {...item,url:url.href,title:item.title.slice(0,120),labels};
+  } catch { return null; }
+}
+function showShare(item, list = false) {
+  const page = pageLink(location.href);
+  if (list && page) {
+    page.searchParams.set('list',routeFor(type));
+    if (family) page.searchParams.set('space','family');
+  }
+  const cardLink = item && shareCardLink(page,item);
+  const labels = item?.labels.slice(0,12).map(label => label.slice(0,40)).join('・');
+  const message = item
+    ? [t('こんど')+'｜'+item.title, t(item.type)+' › '+t(item.category), labels, cardLink || item.url].filter(Boolean).join('\n')
+    : page ? (list ? t('こんど')+'｜'+t(type) : t('「こんど」を開く'))+'\n'+page.href : '';
+  $('shareHeading').textContent = item ? t('カードを共有') : t(list ? 'このリストを共有' : 'ページを共有');
+  $('shareHint').textContent = item
+    ? (cardLink ? t('受け取った人は「こんど」でこのカードを保存できます。') : t('カード名と元の投稿リンクを送ります。'))
+    : (page ? t(list && family ? 'このリンクは家族スペースに参加済みの端末で開けます。' : '家族への招待は、オーナーの「家族スペース」から送れます。') : t('Webで公開すると、このページのリンクを送れます。'));
+  $('shareText').value = message;
+  $('shareText').hidden = !message;
+  $('shareText').labels[0].hidden = !message;
+  $('shareLine').hidden = !message;
+  $('copyShare').hidden = !message;
+  if (message) $('shareLine').href = 'https://line.me/R/share?text='+encodeURIComponent(message);
+  else $('shareLine').removeAttribute('href');
+  $('shareStatus').textContent = '';
+  $('shareDialog').showModal();
+}
+$('sharePage').onclick = () => showShare(null);
+$('shareList').onclick = () => showShare(null,true);
+$('closeShare').onclick = () => $('shareDialog').close();
+$('copyShare').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('shareText').value);
+    $('shareStatus').textContent = t('コピーしました。');
+  } catch {
+    $('shareText').focus();
+    $('shareText').select();
+    $('shareStatus').textContent = t('選択した文章をコピーしてください。');
+  }
+};
+function displaySharedCard() {
+  if (!location.hash.startsWith(cardPrefix) || $('editor').open) return;
+  const shared = readSharedCard(location.hash);
+  try { history.replaceState(null,'',location.pathname+location.search); } catch {}
+  if (!shared) {
+    $('status').textContent = t('共有カードを読み込めませんでした。');
+    return;
+  }
+  openEditor();
+  $('editTitle').textContent = t('共有カードを保存');
+  field('url').value = shared.url;
+  field('url').dispatchEvent(new Event('input'));
+  field('title').value = shared.title;
+  options(field('type'),Object.keys(groups),shared.type);
+  setEditorCategories(groups[shared.type],shared.category);
+  suggestEditorCategory = false;
+  field('labels').value = shared.labels.join('、');
+  syncTravelField();
+}
+window.addEventListener('hashchange',displaySharedCard);
+$('openShuffle').onclick = () => {
+  $('shuffleDialog').showModal();
+  renderShufflePick(true);
+};
+$('shuffleHome').onclick = () => {
+  if (discoveryIds.length < 2) return;
+  renderShufflePick(true);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('homeLinks').animate([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
+  }
+};
+async function requestFamily(path, data = {}) {
+  let session;
+  try {
+    session = localStorage.getItem(familySessionKey);
+    if (!session && path !== '/api/state') {
+      session = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2,'0')).join('');
+      localStorage.setItem(familySessionKey,session);
+    }
+  } catch { throw new Error('family_storage'); }
+  if (!session && path === '/api/state') return {memberId:null,supportsMemberNames:true};
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(),15000);
+  try {
+    const response = await fetch(FAMILY_TRIAL_URL,{
+      method:'POST',headers:{'Content-Type':'application/json',apikey:FAMILY_TRIAL_KEY},
+      body:JSON.stringify({request:{...data,action:path.slice(5),session}}),
+      credentials:'omit',redirect:'error',signal:controller.signal
+    });
+    const result = await response.json();
+    if (!response.ok || result.error) throw new Error(result.error || 'connection_failed');
+    return result;
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('family_timeout');
+    throw error;
+  } finally { clearTimeout(timeout); }
+}
+function acceptFamily(snapshot) {
+  supportsMemberNames = Boolean(snapshot.supportsMemberNames);
+  if (!snapshot.memberId) return;
+  family = snapshot;
+  setOutingCategories(Boolean(snapshot.supportsExpandedOutingCategories),Boolean(snapshot.supportsArtActivityCategories));
+  if (snapshot.supportsOutingPoints) groups['おでかけ'] = pointsCategories;
+  entries = snapshot.entries;
+  $('person').parentElement.hidden = true;
+  render();
+}
+async function familyMutation(path,data,message) {
+  if (familyBusy) return false;
+  familyBusy = true;
+  try {
+    acceptFamily(await requestFamily(path,data));
+    $('status').textContent = t(message);
+    return true;
+  } catch(error) {
+    $('status').textContent = t(error.message==='card_changed'
+      ? 'ほかの人がこのカードを編集しました。カードを開き直してください。'
+      : '接続できませんでした。時間をおいて再度お試しください。');
+    return false;
+  } finally { familyBusy = false; }
+}
+function showFamilyDialog() {
+  const invite = location.hash.startsWith('#family=') ? location.hash.slice(8) : '';
+  const transfer = location.hash.startsWith('#transfer=');
+  $('makeTransfer').hidden = !family?.supportsMemberTransfer || transfer;
+  $('acceptTransfer').hidden = !transfer || Boolean(family);
+  $('transferResult').hidden = true;
+  $('transferLink').value = '';
+  $('createFamily').hidden = Boolean(family || invite || transfer);
+  $('setupField').hidden = Boolean(family || invite || transfer);
+  $('joinFamily').hidden = Boolean(family || !invite);
+  $('joinNameField').hidden = Boolean(family || !invite || !supportsMemberNames);
+  const names = family?.memberNames || [];
+  $('memberNames').hidden = !names.length;
+  $('memberNames').textContent = names.length ? t('参加メンバー')+' · '+names.join('、') : '';
+  $('makeInvite').hidden = !family?.owner;
+  $('makeInvite').classList.toggle('primary',Boolean(family?.owner));
+  $('inviteResult').hidden = true;
+  $('familyNotice').textContent = '';
+  $('familyHint').textContent = t(family ? (family.owner ? 'オーナーとして参加中' : '家族メンバーとして参加中') : invite
+    ? '招待を承認すると、このブラウザから家族のカードに投票できます。'
+    : '空の家族スペースを作成します。個人のカードはこのブラウザに残ります。');
+  if (transfer) $('familyHint').textContent = t(family
+    ? 'このブラウザはすでに家族スペースに参加しています。'
+    : '引き継ぐと元のブラウザからは参加できなくなります。');
+  if (!$('familyDialog').open) $('familyDialog').showModal();
+}
+function familyErrorMessage(error) {
+  if (error.message === 'invalid_transfer') return '引き継ぎリンクの期限が切れたか、使用済みです。';
+  if (error.message === 'transfer_target_joined') return 'このブラウザはすでに家族スペースに参加しています。';
+  const messages = {"invalid_invite":"招待が無効か、期限が切れています。","invalid_setup":"セットアップコードを確認してください。","invalid_name":"ニックネームを30文字以内で入力してください。","member_limit":"家族スペースの参加人数が上限に達しています。","family_storage":"参加情報を保存できません。このリンクをSafariで開いてください。","family_timeout":"家族スペースへの接続に時間がかかっています。もう一度お試しください。"};
+  return Object.hasOwn(messages,error.message) ? messages[error.message] : '接続できませんでした。時間をおいて再度お試しください。';
+}
+async function familyDialogAction(action) {
+  if (familyBusy) return;
+  familyBusy = true;
+  try { await action(); }
+  catch(error) {
+    $('familyNotice').textContent = t(familyErrorMessage(error));
+  } finally { familyBusy=false; }
+}
+$('familyButton').onclick = showFamilyDialog;
+$('closeFamily').onclick = () => $('familyDialog').close();
+$('createFamily').onclick = () => familyDialogAction(async () => {
+  acceptFamily(await requestFamily('/api/create',{setupCode:$('setupCode').value.trim()}));
+  $('setupCode').value='';
+  showFamilyDialog();
+});
+$('joinFamily').onclick = () => familyDialogAction(async () => {
+  const name = $('joinName').value.trim();
+  if (supportsMemberNames && !name) { $('familyNotice').textContent=t('ニックネームを入力してください。'); $('joinName').focus(); return; }
+  acceptFamily(await requestFamily('/api/join',{code:location.hash.slice(8),name}));
+  $('joinName').value='';
+  history.replaceState(null,'',location.pathname + location.search);
+  $('familyDialog').close();
+});
+$('makeTransfer').onclick = () => familyDialogAction(async () => {
+  const {code} = await requestFamily('/api/makeTransfer');
+  $('transferLink').value = location.origin + location.pathname + '#transfer=' + code;
+  $('transferResult').hidden = false;
+  $('familyNotice').textContent = t('リンクをSafariに貼り付けてください。10分以内に1回だけ使えます。');
+});
+$('copyTransfer').onclick = async () => {
+  const input = $('transferLink');
+  try { await navigator.clipboard.writeText(input.value); $('familyNotice').textContent=t('コピーしました。'); }
+  catch { input.focus(); input.select(); }
+};
+$('acceptTransfer').onclick = () => familyDialogAction(async () => {
+  acceptFamily(await requestFamily('/api/acceptTransfer',{code:location.hash.slice('#transfer='.length)}));
+  history.replaceState(null,'',location.pathname + location.search);
+  $('familyDialog').close();
+  $('status').textContent = t('同じメンバーとして引き継ぎました。');
+});
+$('makeInvite').onclick = () => familyDialogAction(async () => {
+  const {code} = await requestFamily('/api/invite',{});
+  const link = location.origin + location.pathname + '#family=' + code;
+  $('inviteLink').value = link;
+  $('lineInvite').href = 'https://line.me/R/share?text='+encodeURIComponent(t('こんどの家族スペースに招待しました')+'\n'+link);
+  $('inviteResult').hidden = false;
+  $('familyNotice').textContent = t('このリンクは24時間以内に1回使えます。1人ずつ別のリンクを送ってください。');
+});
+$('copyInvite').onclick = async () => {
+  const input = $('inviteLink');
+  try { await navigator.clipboard.writeText(input.value); $('familyNotice').textContent=t('コピーしました。'); }
+  catch { input.focus(); input.select(); }
+};
+async function refreshFamily() {
+  if (familyBusy || document.visibilityState==='hidden' || $('editor').open || $('visitDialog').open || $('pastDialog').open || $('photoAlbum').open || $('wantCommentDialog').open || $('monthlyPlanDialog').open) return;
+  familyBusy=true;
+  try {
+    const snapshot=await requestFamily('/api/state');
+    if (!snapshot.memberId && family) {
+      family = null;
+      entries = personalEntries();
+      $('person').parentElement.hidden = false;
+      if ($('familyDialog').open) showFamilyDialog();
+      render();
+    } else if (JSON.stringify(snapshot)!==JSON.stringify(family)) acceptFamily(snapshot);
+  } catch {} finally { familyBusy=false; }
+}
+function openIncomingLink() {
+  const page = new URL(location.href);
+  const fragment = page.hash.startsWith('#add=');
+  if (!fragment && !page.searchParams.has('url') && !page.searchParams.has('text')) {
+    displaySharedCard();
+    return;
+  }
+  let url;
+  try {
+    const payloads = fragment ? [decodeURIComponent(page.hash.slice(5))] :
+      ['url','text','title'].map(key => page.searchParams.get(key) || '');
+    const links = payloads.flatMap(payload => (payload.match(/https?:\/\/[^\s<>]+/gi) || [])
+      .map(value => urlFrom(value.replace(/[)\]、。]+$/u,''))).filter(Boolean));
+    url = links.find(threadsPost) || links[0];
+  } catch {}
+  if (!url) {
+    $('status').textContent=t('共有リンクを読み取れませんでした。');
+    return;
+  }
+  openEditor();
+  field('url').value=url.href;
+  const sharedTitle = page.searchParams.get('title')?.trim();
+  if (sharedTitle && !urlFrom(sharedTitle)) field('title').value=sharedTitle.slice(0,120);
+  field('url').dispatchEvent(new Event('input'));
+  for (const key of ['url','text','title']) page.searchParams.delete(key);
+  if (fragment) page.hash='';
+  history.replaceState(history.state,'',page.href);
+}
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#add=') && !$('add').disabled && !$('editor').open) openIncomingLink();
+});
+
+let installPrompt;
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  installPrompt=event;
+  if (!isInstalled() && !$('installBanner').dataset.dismissed) $('installBanner').hidden=false;
+});
+window.addEventListener('appinstalled',()=>{
+  installPrompt=null;
+  $('installBanner').hidden=true;
+});
+$('dismissInstall').onclick=()=>{
+  $('installBanner').dataset.dismissed='true';
+  $('installBanner').hidden=true;
+};
+$('installApp').onclick=async()=>{
+  if (installPrompt) {
+    const prompt=installPrompt;
+    installPrompt=null;
+    try { await prompt.prompt(); return; } catch {}
+  }
+  const apple=/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  $('installHelp').textContent=t(apple
+    ? '共有メニューから「ホーム画面に追加」を選びます。'
+    : /Android/.test(navigator.userAgent)
+      ? 'Chromeのメニュー（⋮）で「アプリをインストール」または「ホーム画面に追加」を選びます。'
+      : 'ブラウザのメニューでインストールを選びます。アプリ内ブラウザではSafariまたはChromeで開いてください。');
+  $('installHelp').hidden=false;
+};
+applyLanguage(); setTheme();
+$('installBanner').hidden=isInstalled();
+async function startFamily() {
+  familyLoad = 'loading';
+  render();
+  try {
+    const snapshot = await requestFamily('/api/state');
+    familyLoad = '';
+    acceptFamily(snapshot);
+    if (!snapshot.memberId) render();
+    if (snapshot.memberId) animateListArrival();
+    $('familyButton').hidden = false;
+    if (/^#(?:family|transfer)=/.test(location.hash)) showFamilyDialog();
+    else if (!$('add').disabled) openIncomingLink();
+    setInterval(refreshFamily,15000);
+    document.addEventListener('visibilitychange',refreshFamily);
+  } catch (error) {
+    familyLoadError = error;
+    familyLoad = 'error';
+    render();
+  }
+}
+$('retryFamilyLoad').onclick = startFamily;
+if (familyEnabled) {
+  startFamily();
+} else {
+  render();
+  if (location.hash.startsWith('#family=')) $('status').textContent=t('家族共有の接続先が設定されていません。');
+  else openIncomingLink();
+}
+</script>
+</html>
