@@ -368,8 +368,12 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .home-history { margin-top:6px; justify-content:flex-start; gap:6px; }
 dialog.home-shuffle { width:min(560px,calc(100% - 24px)); margin:auto; padding:14px; }
 dialog.home-shuffle form { margin-top:10px; }
+.menu-card-button:not([hidden]) { display:inline-flex; align-items:center; gap:.35rem; white-space:nowrap; }
+.menu-icon { display:grid; place-items:center; width:1.55rem; height:1.55rem; flex:none; border-radius:.55rem; background:#ede2fb; font-size:.92rem; line-height:1; }
+#openStampCard .menu-icon { background:#ffe5ee; }
+.preferences-actions { margin-top:12px; }
 </style>
-<header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="familyButton" hidden>家族スペース</button><button id="openMonthlyPlan" type="button" aria-haspopup="dialog" hidden>今月のプラン</button><button id="openStampCard" type="button" aria-haspopup="dialog" hidden>スタンプカード</button><button id="settings">設定</button></div></header>
+<header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="openMonthlyPlan" class="menu-card-button" type="button" aria-haspopup="dialog" hidden><span class="menu-icon" aria-hidden="true">🗓️</span><span>今月のプラン</span></button><button id="openStampCard" class="menu-card-button" type="button" aria-haspopup="dialog" hidden><span class="menu-icon" aria-hidden="true">🌸</span><span>スタンプカード</span></button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
   <div><strong id="installHeading">こんどをインストール</strong></div>
   <button id="installApp" class="primary">インストール</button>
@@ -475,7 +479,7 @@ dialog.home-shuffle form { margin-top:10px; }
 <label>表示言語 <select id="language" aria-label="表示言語 / Language"><option value="ja">日本語</option><option value="en">English</option></select></label>
 <label>アクセント色 <select name="color"><option value="lavender">ラベンダー</option><option value="pink">パウダーピンク</option><option value="blue">ベビーブルー</option><option value="mint">ミント</option></select></label>
 <label>背景の柄 <select name="pattern"><option value="">無地</option><option value="dots">ドット</option><option value="ribbons">リボン</option><option value="stripes">斜線</option></select></label>
-<button class="primary">完了</button></form></dialog>
+<div class="row preferences-actions"><button id="familyButton" type="button" aria-haspopup="dialog" hidden>家族スペース</button><button class="primary">完了</button></div></form></dialog>
 <dialog id="shareDialog" aria-labelledby="shareHeading">
   <h3 id="shareHeading">LINEで送る</h3>
   <p class="muted" id="shareHint"></p>
