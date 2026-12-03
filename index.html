@@ -364,6 +364,21 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 @media (prefers-reduced-motion:no-preference) { .rally-ticket .rally-goal { animation:rally-celebrate .43s ease-out both; } }
 @keyframes rally-celebrate { from { transform:scale(.7) rotate(-8deg); } to { transform:scale(1); } }
 
+#homePanel { padding:10px 12px; margin-bottom:10px; }
+#homeTitle { font-size:1rem; margin:0 0 6px; }
+#monthDashboard { gap:5px; padding:0; }
+#monthDashboard > section { display:flex; flex-wrap:wrap; align-items:center; gap:5px 10px; padding:5px 8px; box-shadow:none; }
+#monthDashboard > section::before { display:none; }
+#monthDashboard h3,#monthDashboard p { margin:0; }
+#monthDashboard button,.home-history button { min-height:36px; padding:4px 9px; }
+#monthDashboard .rally-ticket { flex:1 1 180px; min-width:0; padding:0; background:none; border:0; box-shadow:none; }
+#monthDashboard .rally-heading strong { font-size:.82rem; padding:0; }
+#monthDashboard .stamp-rally { grid-template-columns:repeat(8,minmax(0,1fr)); gap:4px; max-width:235px; margin:4px 0 0; }
+#monthDashboard .stamp-art { font-size:.85rem; }
+#monthDashboard .stamp-number { display:none; }
+.home-history { margin-top:6px; justify-content:flex-start; gap:6px; }
+dialog.home-shuffle { width:min(560px,calc(100% - 24px)); margin:auto; padding:14px; }
+dialog.home-shuffle form { margin-top:10px; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="sharePage">ページを共有</button><button id="familyButton" hidden>家族スペース</button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -378,19 +393,13 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <section class="home-panel" id="homePanel" aria-labelledby="homeTitle" hidden>
 <h2 id="homeTitle">今月の整理</h2>
 <div id="monthDashboard" class="month-dashboard"></div>
-<section class="home-shuffle" aria-labelledby="shuffleTitle"><div class="home-heading"><h3 id="shuffleTitle">こんど、どうする？</h3><button id="shuffleHome">シャッフル</button></div>
-<p class="muted" id="englishIntro" lang="en" hidden>Save places to go, things to buy, and ideas to try. Pick what’s next together.</p>
-<p class="muted" id="homeHint"></p>
-<div class="home-links" id="homeLinks"></div>
-<div class="row" id="homeQuick" hidden></div>
-</section>
 <div class="home-history">
   <button id="visitedList">行ったリスト</button>
   <button id="recordPast">過去のおでかけを記録</button>
 </div>
 </section>
 <nav class="row" id="tabs" aria-label="リスト"></nav>
-<div class="row"><h2 id="heading"></h2><button id="backHome" hidden>ホーム</button><button id="shareList">このリストを共有</button></div>
+<div class="row"><h2 id="heading"></h2><button id="openShuffle" type="button" aria-haspopup="dialog" hidden>🎲 シャッフル</button><button id="backHome" hidden>ホーム</button><button id="shareList">このリストを共有</button></div>
 <section id="familyLoad" hidden><div class="loading-deck" id="loadingDeck" aria-hidden="true" hidden><span></span><span>♡</span></div><p role="status" id="familyLoadText"></p><button id="retryFamilyLoad" hidden>再読み込み</button>
 <div id="familySkeleton" class="grid" aria-hidden="true"><div class="family-placeholder"></div><div class="family-placeholder"></div></div></section>
 <p id="budgetTotal" role="status" hidden></p>
@@ -408,6 +417,13 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 <div class="sort-control" id="sortControl"><label>並び順 <select id="sort" name="listSort"><option value="recent">追加した順（新しい順）</option><option value="ends">終了日が近い順</option><option value="points">ptが大きい順</option><option value="votes">行きたいが多い順</option></select></label></div>
 <section class="grid" id="cards" aria-label="保存したリンク"></section>
 </main>
+<dialog id="shuffleDialog" class="home-shuffle" aria-labelledby="shuffleTitle"><div class="home-heading"><h3 id="shuffleTitle">こんど、どうする？</h3><button id="shuffleHome">シャッフル</button></div>
+<p class="muted" id="englishIntro" lang="en" hidden>Save places to go, things to buy, and ideas to try. Pick what’s next together.</p>
+<p class="muted" id="homeHint"></p>
+<div class="home-links" id="homeLinks"></div>
+<div class="row" id="homeQuick" hidden></div>
+<form method="dialog"><button>閉じる</button></form>
+</dialog>
 <dialog id="rallyHistory" class="rally-history" aria-labelledby="rallyHistoryTitle">
 <h2 id="rallyHistoryTitle">スタンプの記録</h2>
 <label>対象月 <select id="rallyMonth"></select></label>
@@ -1069,7 +1085,6 @@ function renderMonthDashboard(today) {
   let total = 0;
   if (plan) {
     let filled = 0, slots = 0;
-    const stickers = element('div',null,'plan-stickers');
     for (const category of planCategories) {
       const picks = plan.slots?.[category] || [];
       if (!picks.length) continue;
@@ -1077,11 +1092,7 @@ function renderMonthDashboard(today) {
       filled += selected;
       slots += picks.length;
       total += picks.reduce((sum,id)=>sum+planSlotPoints(byId.get(id),category),0);
-      const sticker = element('span',t(category)+' '+selected+'/'+picks.length,'plan-sticker');
-      sticker.dataset.trading = tradingTiers[category][0];
-      stickers.append(sticker);
     }
-    planning.append(stickers);
     planning.append(element('p',language==='en' ? filled+'/'+slots+' filled · '+total+'pt' : slots+'枠中'+filled+'枠決定 · '+total+'pt'));
   } else planning.append(element('p',t('今月のプランはまだありません。'),'muted'));
   if (monthlyPlansEnabled()) {
@@ -1168,6 +1179,10 @@ function renderHome() {
   $('homeTitle').textContent = t('今月の整理');
   $('shuffleTitle').textContent = t('こんど、どうする？');
   renderMonthDashboard(todayInJapan());
+  $('openShuffle').hidden = homeCandidates().length === 0;
+  if ($('shuffleDialog').open) renderShufflePick();
+}
+function renderShufflePick() {
   const featured = homeFeature(entries,todayInJapan());
   const quick = $('homeQuick');
   const nearby = featured?.kind === 'upcoming' ? null : entries
@@ -1251,6 +1266,7 @@ function renderHome() {
   homeLinks.append(hero);
 }
 function showHomeCard(item) {
+  if ($('shuffleDialog').open) $('shuffleDialog').close();
   type=item.type; category=item.category; visitFilter='all'; selectedLabels.clear();
   render();
   const target = $('entry-'+item.id);
@@ -1319,6 +1335,7 @@ function render(shuffleIdea = false) {
   if (sortControl.hidden) $('sort').value = 'recent';
   const waiting = Boolean(familyLoad || (listRoute && familyEnabled && !family && new URL(location.href).searchParams.get('space') === 'family'));
   $('homePanel').hidden = Boolean(listRoute || familyLoad);
+  if ($('homePanel').hidden) $('openShuffle').hidden = true;
   $('backHome').hidden = !listRoute;
   if (!$('homePanel').hidden) renderHome();
   $('heading').textContent = category === 'すべて' ? t(type) : t(type)+' › '+t(category);
@@ -1341,7 +1358,7 @@ function render(shuffleIdea = false) {
     selectListRoute(routeFor(name));
   })));
   const monthPoints = $('monthPoints');
-  monthPoints.hidden = waiting || (type !== 'おでかけ' && !(type === 'ほしいもの' && wishlistPointsEnabled())) || !pointsEnabled();
+  monthPoints.hidden = !$('homePanel').hidden || waiting || (type !== 'おでかけ' && !(type === 'ほしいもの' && wishlistPointsEnabled())) || !pointsEnabled();
   $('openMonthlyPlan').hidden = waiting || type !== 'おでかけ' || !monthlyPlansEnabled();
   if (!monthPoints.hidden) {
     const month = todayInJapan().slice(0,7);
@@ -2547,10 +2564,14 @@ function displaySharedCard() {
   syncTravelField();
 }
 window.addEventListener('hashchange',displaySharedCard);
+$('openShuffle').onclick = () => {
+  $('shuffleDialog').showModal();
+  renderShufflePick();
+};
 $('shuffleHome').onclick = () => {
   if (discoveryIds.length < 2) return;
   discoveryIds.push(discoveryIds.shift());
-  renderHome();
+  renderShufflePick();
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     $('homeLinks').animate([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
   }
