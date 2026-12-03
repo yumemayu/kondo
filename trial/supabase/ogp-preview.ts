@@ -1,6 +1,6 @@
 const samples = {
   kamenoi: 'https://kamenoi-hotels.com/atami/',
-  oonoya: 'https://www.itoenhotel.com/oonoya/',
+  oonoya: 'https://www.itoenhotel.com/hoteloonoya/',
   jalan: 'https://www.jalan.net/',
 };
 
