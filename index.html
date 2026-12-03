@@ -1768,7 +1768,7 @@ function card(item) {
     link.href=url.href; link.target='_blank'; link.rel='noopener noreferrer';
     actions.append(link);
   }
-  if (item.type === 'おでかけ' || item.type === 'ほしいもの') {
+  if (state === 'planned') {
     const target = new URL('https://yumemayu.github.io/mirai/');
     const draft = new URLSearchParams({from:'kondo',id:item.id,title:displayTitle(item).slice(0,80)});
     if (url && url.href.length <= 2048) draft.set('url',url.href);
