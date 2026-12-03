@@ -1,0 +1,62 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>こんど｜画像保存の検証</title>
+<style>body{max-width:36rem;margin:2rem auto;padding:0 1rem;font:16px system-ui;color:#392a35;background:#fbf4f7}form,article{background:white;padding:1rem;border-radius:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}input{display:block;max-width:100%}button{padding:.5rem .9rem}img{display:block;max-width:100%;max-height:20rem;margin:1rem 0}</style>
+<h1>画像保存の検証</h1>
+<form id="login"><label>テスト用 Supabase URL<input name="url" required type="url"></label><label>公開用キー<input name="key" required pattern="sb_publishable_.+"></label><label>テスト用メール<input name="email" required type="email"></label><label>テスト用パスワード<input name="password" required type="password"></label><button>接続</button></form>
+<article id="card" hidden><h2 id="title"></h2><a id="link" rel="noreferrer" target="_blank">元のリンク</a><p id="details"></p><img id="photo" alt="カードの写真" hidden><form id="upload"><label>画像を選ぶ（JPEG・PNG・WebP、5MBまで）<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><button>画像を保存</button></form></article>
+<p role="status" id="status"></p>
+<script>
+const get=id=>document.getElementById(id);
+const bucket='/storage/v1/object/kondo-trial-images/';
+const cardPath='/rest/v1/kondo_trial_cards?id=eq.sample-hotel';
+const types={'image/jpeg':'jpeg','image/png':'png','image/webp':'webp'};
+let base,key,token,objectUrl,previousPath;
+async function request(path,options={}){
+ const response=await fetch(base+path,{...options,headers:{apikey:key,...(token?{Authorization:'Bearer '+token}:{}),...options.headers}});
+ if(!response.ok)throw new Error('通信エラー '+response.status);
+ return response;
+}
+async function loadCard(){
+ const [card]=await (await request(cardPath+'&select=payload,image_path')).json();
+ if(!card)throw new Error('テスト用アカウントにカードの閲覧権限がありません。');
+ get('title').textContent=card.payload.title;
+ get('link').href=card.payload.url;
+ get('details').textContent='行った日 '+card.payload.visitedOn+' ／ 投票 '+card.payload.votes.length;
+ previousPath=card.image_path;
+ if(previousPath){
+  const photo=await (await request('/storage/v1/object/authenticated/kondo-trial-images/'+previousPath)).blob();
+  if(objectUrl)URL.revokeObjectURL(objectUrl);
+  objectUrl=URL.createObjectURL(photo);get('photo').src=objectUrl;get('photo').hidden=false;
+ }else get('photo').hidden=true;
+ get('card').hidden=false;
+}
+get('login').onsubmit=async event=>{
+ event.preventDefault();
+ const f=new FormData(event.currentTarget),button=event.currentTarget.querySelector('button');
+ const url=new URL(f.get('url'));
+ if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url.origin)){get('status').textContent='SupabaseのプロジェクトURLを入力してください。';return;}
+ button.disabled=true;get('card').hidden=true;token=null;base=url.origin;key=f.get('key');
+ try{
+  const session=await (await request('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:f.get('email'),password:f.get('password')})})).json();
+  token=session.access_token;await loadCard();event.target.elements.password.value='';get('status').textContent='サンプルカードを読み込みました。';
+ }catch(error){get('status').textContent=error.message;}
+ finally{button.disabled=false;}
+};
+get('upload').onsubmit=async event=>{
+ event.preventDefault();
+ const file=new FormData(event.currentTarget).get('image'),ext=types[file.type];
+ if(!ext||file.size<1||file.size>5242880){get('status').textContent='対応形式の5MB以下の画像を選んでください。';return;}
+ const path='sample-hotel/'+crypto.randomUUID()+'.'+ext;
+ const button=event.currentTarget.querySelector('button'),loginButton=get('login').querySelector('button');
+ button.disabled=true;loginButton.disabled=true;
+ try{
+  await request(bucket+path,{method:'POST',headers:{'Content-Type':file.type},body:file});
+  const rows=await (await request(cardPath+(previousPath?'&image_path=eq.'+encodeURIComponent(previousPath):'&image_path=is.null'),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({image_path:path})})).json();
+  if(!rows.length){
+   await request(bucket+path,{method:'DELETE'}).catch(()=>{});
+   await loadCard();throw new Error('別の端末で画像が変更されました。最新の画像を表示しました。');
+  }
+  await loadCard();get('status').textContent='画像を保存し、非公開の保存先から読み込みました。';
+ }catch(error){get('status').textContent=error.message;}
+ finally{button.disabled=false;loginButton.disabled=false;}
+};
+</script>
