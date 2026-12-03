@@ -1032,8 +1032,8 @@ function homeActivity(item) {
 }
 function homeCandidates() {
   const today = todayInJapan();
-  return entries.filter(item => item.type !== 'おでかけ' ||
-    (visitStatus(item) !== 'visited' && (!item.date || item.date >= today) && (!item.endsOn || item.endsOn >= today)));
+  return entries.filter(item => item.type === type && (item.type !== 'おでかけ' ||
+    (visitStatus(item) !== 'visited' && (!item.date || item.date >= today) && (!item.endsOn || item.endsOn >= today))));
 }
 function shuffleHome(items, previous) {
   discoveryIds = items.map(item => item.id);
@@ -1134,10 +1134,11 @@ function renderHome() {
   $('openShuffle').hidden = homeCandidates().length === 0;
   if ($('shuffleDialog').open) renderShufflePick();
 }
-function renderShufflePick() {
-  const featured = homeFeature(entries,todayInJapan());
+function renderShufflePick(advance = false) {
+  const candidates = homeCandidates();
+  const featured = homeFeature(candidates,todayInJapan());
   const quick = $('homeQuick');
-  const nearby = featured?.kind === 'upcoming' ? null : entries
+  const nearby = featured?.kind === 'upcoming' ? null : candidates
     .filter(item => item.type === 'おでかけ' && visitStatus(item) === 'candidate' &&
       Number.isFinite(item.travelMinutes) && item.travelMinutes <= 30)
     .sort((a,b) => b.votes.length-a.votes.length || a.travelMinutes-b.travelMinutes)[0];
@@ -1146,6 +1147,7 @@ function renderShufflePick() {
   if (nearby) {
     const button = element('button',t('近くのおでかけ候補')+' · '+travelLabel(nearby.travelMinutes));
     button.onclick = () => {
+      $('shuffleDialog').close();
       type=nearby.type; category=nearby.category; visitFilter='all'; selectedLabels.clear();
       $('listFilters').open=false;
       render();
@@ -1154,7 +1156,6 @@ function renderShufflePick() {
     };
     quick.append(button);
   }
-  const candidates = homeCandidates();
   const byId = new Map(candidates.map(item => [item.id,item]));
   const signature = JSON.stringify(candidates.map(item => [item.id,homeActivity(item)]));
   if (signature !== homeActivitySignature) {
@@ -1164,6 +1165,7 @@ function renderShufflePick() {
     shuffleHome(candidates,shownHomeId || last);
     if (byId.has(shownHomeId)) discoveryIds = [shownHomeId,...discoveryIds.filter(id => id !== shownHomeId)];
   }
+  if (advance && discoveryIds.length > 1 && discoveryIds[0] === shownHomeId) discoveryIds.push(discoveryIds.shift());
   const item = byId.get(discoveryIds[0]);
   if (item && item.id !== shownHomeId) {
     shownHomeId = item.id;
@@ -1171,6 +1173,7 @@ function renderShufflePick() {
   }
   const feature = featured?.item.id === item?.id ? featured : null;
   $('shuffleHome').hidden = candidates.length <= 1;
+  $('shuffleHome').textContent = t('シャッフル')+' · '+candidates.length;
   if (featured?.kind === 'upcoming' && featured !== feature) {
     const plan = element('button',t('次の予定')+' · '+displayTitle(featured.item));
     plan.onclick = () => showHomeCard(featured.item);
@@ -2512,12 +2515,11 @@ function displaySharedCard() {
 window.addEventListener('hashchange',displaySharedCard);
 $('openShuffle').onclick = () => {
   $('shuffleDialog').showModal();
-  renderShufflePick();
+  renderShufflePick(true);
 };
 $('shuffleHome').onclick = () => {
   if (discoveryIds.length < 2) return;
-  discoveryIds.push(discoveryIds.shift());
-  renderShufflePick();
+  renderShufflePick(true);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     $('homeLinks').animate([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
   }
