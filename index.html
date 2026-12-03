@@ -372,6 +372,14 @@ dialog.home-shuffle form { margin-top:10px; }
 .menu-icon { display:grid; place-items:center; width:1.55rem; height:1.55rem; flex:none; border-radius:.55rem; background:#ede2fb; font-size:.92rem; line-height:1; }
 #openStampCard .menu-icon { background:#ffe5ee; }
 .preferences-actions { margin-top:12px; }
+#planOverview:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:8px; margin-block:12px; }
+.plan-mini[data-trading] { display:grid; grid-template-columns:76px minmax(0,1fr); align-items:start; gap:9px; border-width:2px; border-radius:14px; padding:6px; }
+.plan-mini .cover { width:100%; aspect-ratio:1; height:auto; min-height:0; }
+.plan-mini .cover-title { display:none; }
+.plan-mini-copy { display:grid; gap:3px; overflow-wrap:anywhere; }
+.plan-mini-copy small { color:var(--ink-tier); }
+.plan-mini-copy button { justify-self:start; padding:4px 8px; }
+#planEditor > summary { cursor:pointer; padding:8px 0; }
 </style>
 <header><div class="bar"><h1><svg class="app-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#e4d8fa"/><g stroke="#432f63" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="17" width="38" height="34" rx="8" fill="#fff9fc"/><path d="M14 27h36M23 13v8m18-8v8" fill="none"/><path d="M32 45c-2.9-2.8-9.3-6.5-6.2-10.5 1.7-2.2 4.5-1.6 6.2.4 1.7-2 4.5-2.6 6.2-.4 3.1 4-3.3 7.7-6.2 10.5Z" fill="#f7a9c5" stroke-width="2.3"/></g></svg><span id="appName">こんど</span></h1><button id="openMonthlyPlan" class="menu-card-button" type="button" aria-haspopup="dialog" hidden><span class="menu-icon" aria-hidden="true">🗓️</span><span>今月のプラン</span></button><button id="openStampCard" class="menu-card-button" type="button" aria-haspopup="dialog" hidden><span class="menu-icon" aria-hidden="true">🌸</span><span>スタンプカード</span></button><button id="settings">設定</button></div></header>
 <section id="installBanner" aria-labelledby="installHeading" hidden>
@@ -424,7 +432,8 @@ dialog.home-shuffle form { margin-top:10px; }
 <h3 id="monthlyPlanTitle">月のおでかけ計画</h3>
 <label>対象月 <input id="planMonth" type="month"></label>
 <p class="month-points" id="planTotals" role="status"></p>
-<div id="planSlots"></div>
+<section id="planOverview" aria-label="予定のカード" hidden></section>
+<details id="planEditor"><summary>計画を編集</summary><div id="planSlots"></div></details>
 <p id="planNotice" role="status"></p>
 <div class="row"><button type="button" id="closePlan">閉じる</button><button type="button" class="primary" id="savePlan">計画を保存</button></div>
 </dialog>
@@ -683,6 +692,9 @@ const english = {
   "特別な旅行":"Special trips",
   "枠を追加":"Add a slot",
   "枠を外す":"Remove slot",
+  "計画を編集":"Edit plan",
+  "予定のカード":"Planned outings",
+  "行き先未定":"Destination undecided",
   "この月のおでかけ記録はありません。":"No outings recorded this month.",
   "期限が近い順":"Ending soon",
   "今月のプラン":"This month’s plan",
@@ -2092,6 +2104,7 @@ function loadMonthlyPlan(month) {
   planVersion = plan?.version || 0;
   planDraft = Object.fromEntries(planCategories.map(category=>[category,[...(plan?.slots?.[category] || [])]]));
   planDirty = false;
+  $('planEditor').open = !Object.values(planDraft).some(picks=>picks.length);
   if ($('specialPlan')) $('specialPlan').open = false;
   $('planNotice').textContent = '';
   renderMonthlyPlan();
@@ -2103,6 +2116,7 @@ function renderMonthlyPlan() {
   const actual = monthlyActual(planMonth);
   const selected = Object.values(planDraft).flat().filter(Boolean);
   let estimated = 0;
+  const miniCards = [];
   const rows = planCategories.map(category=>{
     const picks = planDraft[category];
     const row = element('section',null,'plan-category');
@@ -2121,7 +2135,18 @@ function renderMonthlyPlan() {
     row.append(add);
     picks.forEach((id,index)=>{
       const item = byId.get(id);
-      estimated += planSlotPoints(item,category);
+      const points = planSlotPoints(item,category);
+      estimated += points;
+      const preview = element('article',null,'plan-mini');
+      preview.dataset.trading = tradingTiers[category][0];
+      const copy = element('div',null,'plan-mini-copy');
+      copy.append(element('small',t(category)+' · '+points+'pt'),
+        element('strong',item ? displayTitle(item) : t('行き先未定')));
+      if (item?.outingPlace) copy.append(element('span',item.outingPlace));
+      const date = item?.visitedOn || item?.date;
+      if (date) copy.append(element('small',date));
+      preview.append(makeCover(item || {category,title:t('行き先未定')}),copy);
+      miniCards.push(preview);
       const choices = entries.filter(entry=>entry.type==='おでかけ' && entry.category===category &&
         (entry.id===id || (visitStatus(entry)!=='visited' && (entry.regular || !selected.includes(entry.id)))));
       const line = element('div','','row plan-slot');
@@ -2161,7 +2186,8 @@ function renderMonthlyPlan() {
           date.max = end < todayInJapan() ? end : todayInJapan();
           date.value = todayInJapan().startsWith(planMonth) ? todayInJapan() : date.min;
         };
-        line.append(record);
+        if (completed) copy.append(element('small','✓ '+t('行った')));
+        else copy.append(record);
       }
       row.append(line);
     });
@@ -2171,6 +2197,8 @@ function renderMonthlyPlan() {
   special.id = 'specialPlan';
   special.open = Boolean($('specialPlan')?.open || planDraft['海外旅行'].length);
   special.append(element('summary','✦ '+t('特別な旅行')),rows[planCategories.indexOf('海外旅行')]);
+  $('planOverview').replaceChildren(...miniCards);
+  $('planOverview').hidden = miniCards.length === 0;
   $('planSlots').replaceChildren(...rows.filter((row,index)=>planCategories[index]!=='海外旅行'),special);
   $('planTotals').textContent = t('計画')+' '+estimated+'pt / '+t('目標')+' '+MONTHLY_POINT_GOAL+'pt · '+t('実績')+' '+actual+'pt · '+
     (estimated>=MONTHLY_POINT_GOAL ? '✓ '+t('目標達成') : t('目標まで')+' '+(MONTHLY_POINT_GOAL-estimated)+'pt');
@@ -2204,6 +2232,7 @@ $('savePlan').onclick = async () => {
   $('savePlan').disabled = true;
   $('planMonth').disabled = true;
   $('planSlots').inert = true;
+  $('planOverview').inert = true;
   try {
     const month = planMonth;
     if (family) {
@@ -2223,6 +2252,7 @@ $('savePlan').onclick = async () => {
   } finally {
     $('planMonth').disabled = false;
     $('planSlots').inert = false;
+    $('planOverview').inert = false;
   }
 };
 function monthlyPlansEnabled() { return !family || Boolean(family.supportsMonthlyPlans); }
