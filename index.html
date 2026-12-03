@@ -1768,6 +1768,19 @@ function card(item) {
     link.href=url.href; link.target='_blank'; link.rel='noopener noreferrer';
     actions.append(link);
   }
+  if (item.type === 'おでかけ' || item.type === 'ほしいもの') {
+    const target = new URL('https://yumemayu.github.io/mirai/');
+    const draft = new URLSearchParams({from:'kondo',id:item.id,title:displayTitle(item).slice(0,80)});
+    if (url && url.href.length <= 2048) draft.set('url',url.href);
+    if (Number.isSafeInteger(item.price) && item.price > 0) draft.set('amount',String(item.price));
+    if (item.date) draft.set('date',item.date);
+    target.hash = draft.toString();
+    const budget = element('a',language === 'en' ? 'Plan a budget in Mirai' : 'みらいで予算を立てる');
+    budget.href = target.href;
+    budget.target = '_blank';
+    budget.rel = 'noopener noreferrer';
+    actions.append(budget);
+  }
   const title = element('h3',displayTitle(item));
   if (item.regular) tags.prepend(element('span',t('定番'),'tag'));
   const place = item.type === 'おでかけ' && item.outingPlace ? element('p','📍 '+item.outingPlace,'outing-place') : null;
