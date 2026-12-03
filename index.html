@@ -466,6 +466,7 @@ dialog.home-shuffle form { margin-top:10px; }
     <button id="useEditorPhoto" type="button">この画像を使う</button>
   </div>
 </div>
+<label id="privatePhotoFile" hidden>端末から写真を追加（JPEG・PNG・WebP、2MBまで） <input name="privatePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <label>写真のURL（任意） <input name="imageUrl" inputmode="url" maxlength="2500" placeholder="https://…"></label>
 <details id="extraPhotoFields" hidden><summary>写真を追加（最大5枚）</summary><label>写真2のURL <input name="imageUrl2" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真3のURL <input name="imageUrl3" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真4のURL <input name="imageUrl4" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真5のURL <input name="imageUrl5" inputmode="url" maxlength="2500" placeholder="https://…"></label></details>
 <label>ラベル（任意・読点またはカンマ区切り） <input name="labels" placeholder="プール付き、温泉"></label>
@@ -1482,6 +1483,20 @@ async function fillProductPreview(savedCard, url) {
     description:current.description || metadata.description || ''};
   await commit(entries.map(entry => entry === current ? updated : entry),'リンクを保存しました');
 }
+const privatePhotos = new Map();
+function showPhoto(image, reference){
+  const match=/^https:\/\/kondo-storage\.invalid\/([a-f0-9-]+\.(?:jpg|png|webp))$/.exec(reference);
+  if(!match){image.src=reference;return;}
+  if(!family?.supportsPrivateImages)return;
+  const path=match[1],cached=privatePhotos.get(path);
+  if(cached&&cached.expires>Date.now()){cached.url.then(url=>{if(url)image.src=url;});return;}
+  if(cached)privatePhotos.delete(path);
+  const url=requestFamily('/api/readImage',{path}).then(result=>result.url).catch(()=>{
+    privatePhotos.delete(path);return '';
+  });
+  privatePhotos.set(path,{url,expires:Date.now()+240000});
+  url.then(value=>{if(value)image.src=value;});
+}
 function makeCover(item, className = '') {
   const cover = element('div','','cover '+className);
   const [icon,paper,ink] = coverStyles.get(item.category) || ['✧','#ece8f6','#685782'];
@@ -1503,7 +1518,7 @@ function makeCover(item, className = '') {
     image.onerror = () => { image.remove(); cover.classList.remove('cover-photo'); };
     cover.append(image);
     image.onload = () => cover.classList.add('cover-photo');
-    image.src = photo;
+    showPhoto(image,photo);
   };
   if (item.type === 'ほしいもの' && productPreviewHosts.has(page?.hostname)) cover.classList.add('product-cover');
   if (photo) show(photo);
@@ -1526,7 +1541,7 @@ function photoCarousel(item, photos, album = false, className = '') {
       img.loading = 'lazy';
       img.referrerPolicy = 'no-referrer';
       img.onerror = () => slide.replaceChildren(element('p',t('写真を表示できませんでした。')));
-      img.src = url;
+      showPhoto(img,url);
       slide.append(img);
     } else {
       const open = element('button','');
@@ -2330,6 +2345,7 @@ function openEditor(item) {
   editing=item || null;
   suggestEditorCategory = !item && (category==='すべて' || category==='未分類');
   form.reset();
+  $('privatePhotoFile').hidden=!family?.supportsPrivateImages;
   $('editorDetails').open=Boolean(item);
   $('deleteCard').hidden = !item || Boolean(family && (!family.owner || !family.supportsCardDeletion));
   $('error').textContent='';
@@ -2399,6 +2415,11 @@ form.onsubmit = async event => {
   }
   const duplicate = url && entries.find(entry => entry.id!==editing?.id && entry.url && canonical(new URL(entry.url))===canonical(url));
   if (duplicate) { $('error').textContent=t('このリンクは登録済みです。'); return; }
+  const selectedPhoto=family?.supportsPrivateImages?field('privatePhoto').files[0]:null;
+  if(selectedPhoto&&(!['image/jpeg','image/png','image/webp'].includes(selectedPhoto.type)||selectedPhoto.size>2097152)){
+    $('error').textContent=language==='en'?'Choose a JPEG, PNG or WebP under 2 MB.':'JPEG・PNG・WebPの2MB以下の写真を選んでください。';
+    return;
+  }
   const photoKeys = $('extraPhotoFields').hidden ? ['imageUrl'] : ['imageUrl','imageUrl2','imageUrl3','imageUrl4','imageUrl5'];
   const photoUrls = [];
   for (const key of photoKeys) {
@@ -2462,6 +2483,26 @@ form.onsubmit = async event => {
       item.title = field('title').value.trim() || metadata.title || item.title;
       item.imageUrl ||= metadata.imageUrl || '';
       item.description = metadata.description || '';
+    }
+    const selectedOfficial=family?.supportsPrivateImages && url && photoUrls[0] && photoUrls[0]===officialCover(url);
+    if(selectedPhoto||selectedOfficial){
+      try{
+        let data;
+        if(selectedPhoto){
+          data=await new Promise((resolve,reject)=>{
+            const reader=new FileReader();
+            reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+            reader.onerror=()=>reject(reader.error);
+            reader.readAsDataURL(selectedPhoto);
+          });
+        }
+        const result=await requestFamily('/api/storeImage',selectedPhoto?{data}:{source:photoUrls[0]});
+        if(!$('editor').open||field('url').value.trim()!==raw)return;
+        item.imageUrl=result.reference;
+      }catch{
+        $('error').textContent=language==='en'?'The photo could not be saved. Please try again.':'写真を保存できませんでした。もう一度お試しください。';
+        return;
+      }
     }
     const next = editing ? entries.map(entry => entry.id===item.id ? item : entry) : [...entries,item];
     if (!await commit(next,editing ? t('変更を保存しました') : t('リンクを保存しました'))) {
