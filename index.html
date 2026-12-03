@@ -458,6 +458,14 @@ dialog.home-shuffle form { margin-top:10px; }
 <label>日本語メモ（任意） <input name="noteJa" lang="ja" maxlength="500"></label>
 <label>英語メモ（任意） <input name="noteEn" lang="en" maxlength="500"></label>
 </div>
+<div id="editorPhotoSuggestion" hidden>
+  <button id="findEditorPhoto" type="button">画像候補を探す</button>
+  <p id="editorPhotoStatus" role="status"></p>
+  <div id="editorPhotoChoice" hidden>
+    <img id="editorPhotoImage" alt="" referrerpolicy="no-referrer" style="display:block;max-width:100%;max-height:180px;border-radius:12px;margin-bottom:8px">
+    <button id="useEditorPhoto" type="button">この画像を使う</button>
+  </div>
+</div>
 <label>写真のURL（任意） <input name="imageUrl" inputmode="url" maxlength="2500" placeholder="https://…"></label>
 <details id="extraPhotoFields" hidden><summary>写真を追加（最大5枚）</summary><label>写真2のURL <input name="imageUrl2" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真3のURL <input name="imageUrl3" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真4のURL <input name="imageUrl4" inputmode="url" maxlength="2500" placeholder="https://…"></label><label>写真5のURL <input name="imageUrl5" inputmode="url" maxlength="2500" placeholder="https://…"></label></details>
 <label>ラベル（任意・読点またはカンマ区切り） <input name="labels" placeholder="プール付き、温泉"></label>
@@ -2264,6 +2272,50 @@ function setEditorStep(content) {
   $('newCardPoints').hidden = content || field('type').value !== 'おでかけ' || !pointsEnabled();
   $('initialCardPoints').value = field('points').value;
 }
+let editorPhotoRequest=0;
+function resetEditorPhoto(){
+  editorPhotoRequest++;
+  const url=urlFrom(field('url').value);
+  $('editorPhotoSuggestion').hidden=url?.protocol!=='https:';
+  $('findEditorPhoto').disabled=false;
+  $('findEditorPhoto').textContent=language==='en'?'Find a cover image':'画像候補を探す';
+  $('useEditorPhoto').textContent=language==='en'?'Use this image':'この画像を使う';
+  $('editorPhotoChoice').hidden=true;
+  $('editorPhotoImage').removeAttribute('src');
+  $('editorPhotoStatus').textContent='';
+}
+function officialCover(url){
+  if(url.origin==='https://kamenoi-hotels.com'&&/^\/atami(?:\/|$)/.test(url.pathname))
+    return 'https://kamenoi-hotels.com/atami/common/img/ogp/ogp.webp';
+  if(url.origin==='https://www.itoenhotel.com'&&/^\/(?:hoteloonoya|oonoya)(?:\/|$)/.test(url.pathname))
+    return 'https://www.itoenhotel.com/images/ogp.jpg';
+  return '';
+}
+async function findEditorPhoto(){
+  resetEditorPhoto();
+  const url=urlFrom(field('url').value);
+  if(url?.protocol!=='https:')return;
+  const version=editorPhotoRequest;
+  const active=()=>version===editorPhotoRequest&&$('editor').open;
+  const status=$('editorPhotoStatus'),button=$('findEditorPhoto');
+  button.disabled=true;
+  status.textContent=language==='en'?'Looking for an image…':'画像候補を探しています…';
+  const cover=officialCover(url)||youtubeThumbnail(url)||(await lookupMetadata(url)).imageUrl;
+  if(!active())return;
+  button.disabled=false;
+  const image=$('editorPhotoImage');
+  const noImage=()=>{if(active())status.textContent=language==='en'?'No image found. You can paste an image URL below.':'画像が見つかりませんでした。下の欄に写真のURLを入力できます。'};
+  if(!cover){noImage();return;}
+  image.onload=()=>{if(active()){$('editorPhotoChoice').hidden=false;status.textContent='';}};
+  image.onerror=noImage;
+  $('useEditorPhoto').onclick=()=>{
+    if(!active())return;
+    field('imageUrl').value=cover;
+    status.textContent=language==='en'?'Image selected. Save the card to apply.':'画像を選びました。カードを保存すると反映されます。';
+  };
+  image.src=cover;
+}
+$('findEditorPhoto').onclick=findEditorPhoto;
 $('editorNext').onclick = () => {
   const initial = $('initialCardPoints');
   if (!$('newCardPoints').hidden && !initial.reportValidity()) return;
@@ -2272,6 +2324,7 @@ $('editorNext').onclick = () => {
   setEditorStep(true);
   $('editorDetails').open = true;
   field('title').focus();
+  if(!field('imageUrl').value)void findEditorPhoto();
 };
 function openEditor(item) {
   editing=item || null;
@@ -2290,6 +2343,7 @@ function openEditor(item) {
   $('cardLanguageFields').hidden = Boolean(family && !family.supportsCardLanguages);
   for (const key of ['titleEn','noteJa','noteEn']) field(key).value = item?.[key] || '';
   field('imageUrl').value=item?.imageUrl || '';
+  resetEditorPhoto();
   $('extraPhotoFields').hidden = Boolean(family && !family.supportsCardGallery);
   $('extraPhotoFields').open = Boolean(item?.extraImageUrls?.length);
   for (const [i,key] of ["imageUrl2","imageUrl3","imageUrl4","imageUrl5"].entries()) field(key).value = item?.extraImageUrls?.[i] || '';
@@ -2323,6 +2377,7 @@ $('deleteCard').onclick = async () => {
   } finally { button.disabled = false; }
 };
 field('url').oninput = () => {
+  resetEditorPhoto();
   const url = urlFrom(field('url').value);
   $('source').textContent = url ? t(linkSource(url)) : '';
   $('editorPreview').hidden = !(postEmbed(url) || pinterestId(url));
