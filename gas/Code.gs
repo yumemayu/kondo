@@ -29,10 +29,12 @@ function doPost(e) {
   let lock;
   try {
     const raw = e?.postData?.contents;
-    if (!raw || raw.length > 16000) fail_('invalid_request');
+    if (!raw || raw.length > 2800000) fail_('invalid_request');
     let input;
     try { input = JSON.parse(raw); } catch { fail_('invalid_request'); }
     if (!input || typeof input !== 'object' || Array.isArray(input)) fail_('invalid_request');
+    if (input.action === 'storeImage' || input.action === 'readImage') return reply_(cardImage_(input));
+    if (raw.length > 16000) fail_('invalid_request');
     if (input.action === 'preview') return reply_(previewMeta_(input.url));
     if (input.action === 'state') return reply_(dispatch_(input, sheet_()));
     lock = LockService.getScriptLock();
@@ -83,7 +85,7 @@ function member_(secret, owner, name = '') {
   return {kind:'member',id:Utilities.getUuid(),tokenHash:hash_(secret),owner,name};
 }
 function snapshot_(records, member) {
-  return {memberId:member.id,owner:member.owner,supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,supportsOutingPoints:true,supportsMonthlyPlans:true,supportsWishlistPoints:true,supportsOutingEndDates:true,
+  return {memberId:member.id,owner:member.owner,supportsPrivateImages:Boolean(cardStorage_()),supportsMemberNames:true,supportsCardDeletion:true,supportsExpandedOutingCategories:true,supportsArtActivityCategories:true,supportsCardLanguages:true,supportsCardGallery:true,supportsOutingPlace:true,supportsWantComments:true,supportsMemberTransfer:true,supportsOutingPoints:true,supportsMonthlyPlans:true,supportsWishlistPoints:true,supportsOutingEndDates:true,
     plans:Object.fromEntries(records.filter(record=>record.data.kind==='monthPlan').map(record=>[record.data.month,record.data.plan])),
     memberNames:records.filter(record=>record.data.kind==='member'&&record.data.name).map(record=>record.data.name),
     entries:records
@@ -494,4 +496,67 @@ function applyOutingEndDatesMigration() {
     SpreadsheetApp.flush();
     console.log(JSON.stringify({migrated,matched:matched.size}));
   } finally { lock.releaseLock(); }
+}
+
+const KONDO_IMAGE_BUCKET_ = 'kondo-card-images';
+const KONDO_IMAGE_LIMIT_ = 2 * 1024 * 1024;
+const KONDO_IMAGE_SOURCES_ = new Set([
+  'https://kamenoi-hotels.com/atami/common/img/ogp/ogp.webp',
+  'https://www.itoenhotel.com/images/ogp.jpg'
+]);
+function cardStorage_() {
+  const props = PropertiesService.getScriptProperties();
+  const base = props.getProperty('KONDO_STORAGE_URL');
+  const key = props.getProperty('KONDO_STORAGE_SECRET');
+  return /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base || '') &&
+    /^sb_secret_[\w-]+$/.test(key || '') ? {base,key} : null;
+}
+function imageType_(bytes) {
+  const at = index => bytes[index] & 255;
+  if (bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((value,index)=>at(index)===value)) return ['image/png','png'];
+  if (bytes.length >= 3 && at(0)===255 && at(1)===216 && at(2)===255) return ['image/jpeg','jpg'];
+  if (bytes.length >= 12 && [82,73,70,70].every((value,index)=>at(index)===value) &&
+      [87,69,66,80].every((value,index)=>at(index+8)===value)) return ['image/webp','webp'];
+  fail_('image_type');
+}
+function cardImage_(input) {
+  const {session,action} = input;
+  if (!validSecret_(session)) fail_('membership_required');
+  const sessionHash = hash_(session);
+  if (!readRecords_(sheet_()).some(({data})=>data.kind==='member'&&data.tokenHash===sessionHash)) fail_('membership_required');
+  const config = cardStorage_();
+  if (!config) fail_('image_storage_not_configured');
+  const root = config.base+'/storage/v1';
+  const headers = {apikey:config.key};
+  if (action==='readImage') {
+    const path = input.path;
+    if (typeof path!=='string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(?:jpg|png|webp)$/.test(path)) fail_('invalid_image_path');
+    const response = UrlFetchApp.fetch(root+'/object/sign/'+KONDO_IMAGE_BUCKET_+'/'+path,{
+      method:'post',contentType:'application/json',headers,followRedirects:false,muteHttpExceptions:true,
+      payload:JSON.stringify({expiresIn:300})
+    });
+    if (response.getResponseCode()!==200) fail_('image_read_failed');
+    const signed = JSON.parse(response.getContentText()).signedURL;
+    if (typeof signed!=='string'||!signed.startsWith('/object/sign/'+KONDO_IMAGE_BUCKET_+'/'+path+'?')) fail_('image_read_failed');
+    return {url:root+signed};
+  }
+  let bytes;
+  if (input.source) {
+    if (!KONDO_IMAGE_SOURCES_.has(input.source)) fail_('image_source_unsupported');
+    const response = UrlFetchApp.fetch(input.source,{followRedirects:false,muteHttpExceptions:true});
+    if (response.getResponseCode()!==200) fail_('image_fetch_failed');
+    bytes=response.getContent();
+  } else {
+    if (typeof input.data!=='string' || !input.data || input.data.length>2796204 ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(input.data)) fail_('image_size');
+    try { bytes=Utilities.base64Decode(input.data); } catch { fail_('image_type'); }
+  }
+  if (!bytes.length || bytes.length>KONDO_IMAGE_LIMIT_) fail_('image_size');
+  const [mime,extension]=imageType_(bytes);
+  const path=Utilities.getUuid()+'.'+extension;
+  const response=UrlFetchApp.fetch(root+'/object/'+KONDO_IMAGE_BUCKET_+'/'+path,{
+    method:'post',headers,contentType:mime,payload:bytes,followRedirects:false,muteHttpExceptions:true
+  });
+  if (response.getResponseCode()<200||response.getResponseCode()>=300) fail_('image_upload_failed');
+  return {reference:'https://kondo-storage.invalid/'+path};
 }
