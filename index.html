@@ -120,7 +120,7 @@ dialog[open] { animation: dialog-enter .2s ease-out; }
 .month-dashboard p { margin:.35rem 0; }
 .plan-stickers { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
 .plan-sticker[data-trading] { border-width:1px; border-radius:1rem; padding:.2rem .55rem; color:var(--ink-tier); font-size:.83rem; box-shadow:none; }
-.stamp-rally { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:clamp(3px,1vw,8px); max-width:370px; margin:10px 0; }
+.stamp-rally { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(3px,1vw,8px); max-width:370px; margin:10px 0; }
 .rally-stamp { display:grid; place-items:center; aspect-ratio:1; border:1px dashed #aa96bf; border-radius:50%; background:#fbf7ff; color:#655476; font-size:clamp(.72rem,2.6vw,1rem); font-weight:750; }
 .rally-stamp[data-state="planned"] { border:1px solid #bd9edd; background:#e9d9f8; color:#624378; }
 .rally-stamp[data-state="actual"] { border:1px solid #69459a; background:#69459a; color:#fff; box-shadow:inset 0 0 0 2px #bba1da; }
@@ -349,7 +349,7 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 }
 .rally-ticket .rally-heading { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
 .rally-ticket .rally-heading strong { border-radius:999px; padding:5px 11px; background:#fff; color:#542d69; }
-.rally-ticket .stamp-rally { grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(8px,2.5vw,14px); max-width:360px; margin:14px auto 3px; }
+.rally-ticket .stamp-rally { grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(8px,2.5vw,14px); max-width:360px; margin:14px auto 3px; }
 .rally-ticket .rally-stamp { position:relative; border:2px dashed #b594c4; background:#ffffffde; box-shadow:0 2px 0 #ead9eb; color:#674675; font-size:clamp(.9rem,4vw,1.3rem); }
 .rally-ticket .rally-stamp[data-state="planned"] { background:#eee1fa; border-color:#a580bc; border-style:solid; }
 .rally-ticket .rally-stamp[data-state="actual"] { background:var(--stamp-paper); border:2px solid var(--stamp-ink); box-shadow:inset 0 0 0 3px #fff,0 3px 0 #e8d7e8; color:var(--stamp-ink); }
@@ -535,7 +535,8 @@ function wishlistBudgetPoints(price) {
 function wishlistPointsEnabled() { return !family || Boolean(family.supportsWishlistPoints); }
 const pointsCategories = ["海外旅行","国内宿泊","実家泊","日帰り遠出","体験","近場イベント・施設","近場の公園","買い物","カフェ・ごはん","未分類"];
 const tradingTiers = {'海外旅行':['gold',3],'国内宿泊':['blue',2],'実家泊':['orange',2],'日帰り遠出':['purple',1],'体験':['teal',1],'近場イベント・施設':['teal',1],'近場の公園':['green',1]};
-const outingPoints = {"海外旅行":12,"国内宿泊":5,"実家泊":4,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
+const MONTHLY_POINT_GOAL = 10;
+const outingPoints = {"海外旅行":12,"国内宿泊":5,"実家泊":3,"日帰り遠出":3,"体験":2,"近場イベント・施設":2,"近場の公園":1};
 function pointsEnabled() { return !family || Boolean(family.supportsOutingPoints); }
 function pointsFor(item) { return item.points ?? (item.type === 'ほしいもの' ? wishlistBudgetPoints(item.price) : outingPoints[item.category]) ?? 0; }
 function rallyRecordDate(item) {
@@ -1063,13 +1064,13 @@ function homeFeature(items, today) {
 function rallyProgress(actual,total) {
   const summary = element('div',null,'stamp-paper rally-ticket');
   const heading = element('div',null,'rally-heading');
-  const actualLabel = t('実績')+' '+actual+'pt / '+t('目標')+' 8pt';
+  const actualLabel = t('実績')+' '+actual+'pt / '+t('目標')+' '+MONTHLY_POINT_GOAL+'pt';
   heading.append(element('strong',actualLabel));
-  if (actual >= 8) heading.append(element('span','✿ '+t('目標達成'),'rally-goal'));
+  if (actual >= MONTHLY_POINT_GOAL) heading.append(element('span','✿ '+t('目標達成'),'rally-goal'));
   summary.append(heading);
   const stamps = element('div',null,'stamp-rally');
   stamps.setAttribute('aria-hidden','true');
-  const motifs = ['🐰','🐻','🐱','🐥','🐼','🦊','🐨','🌈'];
+  const motifs = ['🐰','🐻','🐱','🐥','🐼','🦊','🐨','🐿️','🐧','🌈'];
   for (const [index,motif] of motifs.entries()) {
     const n = index + 1;
     const stamp = element('span',null,'rally-stamp');
@@ -2171,9 +2172,9 @@ function renderMonthlyPlan() {
   special.open = Boolean($('specialPlan')?.open || planDraft['海外旅行'].length);
   special.append(element('summary','✦ '+t('特別な旅行')),rows[planCategories.indexOf('海外旅行')]);
   $('planSlots').replaceChildren(...rows.filter((row,index)=>planCategories[index]!=='海外旅行'),special);
-  $('planTotals').textContent = t('計画')+' '+estimated+'pt / '+t('目標')+' 8pt · '+t('実績')+' '+actual+'pt · '+
-    (estimated>=8 ? '✓ '+t('目標達成') : t('目標まで')+' '+(8-estimated)+'pt');
-  $('planTotals').toggleAttribute('data-goal',estimated>=8);
+  $('planTotals').textContent = t('計画')+' '+estimated+'pt / '+t('目標')+' '+MONTHLY_POINT_GOAL+'pt · '+t('実績')+' '+actual+'pt · '+
+    (estimated>=MONTHLY_POINT_GOAL ? '✓ '+t('目標達成') : t('目標まで')+' '+(MONTHLY_POINT_GOAL-estimated)+'pt');
+  $('planTotals').toggleAttribute('data-goal',estimated>=MONTHLY_POINT_GOAL);
   $('savePlan').disabled = !planDirty;
   if (planDirty) $('planNotice').textContent = t('保存してから記録できます。');
 }
