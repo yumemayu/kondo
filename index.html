@@ -2145,7 +2145,7 @@ function renderMonthlyPlan() {
       if (item?.outingPlace) copy.append(element('span',item.outingPlace));
       const date = item?.visitedOn || item?.date;
       if (date) copy.append(element('small',date));
-      preview.append(makeCover(item || {category,title:t('行き先未定')}),copy);
+      preview.append(makeCover(item || {id:'',category,title:t('行き先未定')}),copy);
       miniCards.push(preview);
       const choices = entries.filter(entry=>entry.type==='おでかけ' && entry.category===category &&
         (entry.id===id || (visitStatus(entry)!=='visited' && (entry.regular || !selected.includes(entry.id)))));
