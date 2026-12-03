@@ -1660,6 +1660,36 @@ function wantVoteButton(item, person = family?.memberId || $('person').value) {
     commit(entries.map(entry => entry.id===item.id ? {...entry,votes,lastWantedAt,wantComments} : entry),t('投票を更新しました'));
   });
 }
+function miraiBudgetLink(item, url = urlFrom(item.url || '')) {
+  const target = new URL('https://yumemayu.github.io/mirai/');
+  const draft = new URLSearchParams({from:'kondo',id:item.id,title:displayTitle(item).slice(0,80)});
+  if (url && url.href.length <= 2048) draft.set('url',url.href);
+  if (Number.isSafeInteger(item.price) && item.price > 0) draft.set('amount',String(item.price));
+  if (item.date) draft.set('date',item.date);
+  target.hash = draft.toString();
+  const budget = element('a',language === 'en' ? 'Plan a budget in Mirai' : 'みらいで予算を立てる');
+  budget.href = target.href;
+  budget.target = '_blank';
+  budget.rel = 'noopener noreferrer';
+  return budget;
+}
+function showMiraiHandoff(item) {
+  const dialog = element('dialog');
+  const title = element('h2',language === 'en' ? 'Outing saved' : '行く予定を保存しました');
+  title.id = 'miraiHandoffTitle';
+  dialog.setAttribute('aria-labelledby',title.id);
+  const description = element('p',language === 'en' ? 'You can plan a budget for this outing in Mirai.' : 'このお出かけの予算を「みらい」で立てられます。');
+  const actions = element('div','','actions');
+  const close = element('button',language === 'en' ? 'Close' : '閉じる');
+  close.type = 'button';
+  close.autofocus = true;
+  close.onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  actions.append(miraiBudgetLink(item),close);
+  dialog.append(title,description,actions);
+  document.body.append(dialog);
+  dialog.showModal();
+}
 function card(item) {
   const url = item.url && urlFrom(item.url);
   const video = url && videoSource(url);
@@ -1768,19 +1798,7 @@ function card(item) {
     link.href=url.href; link.target='_blank'; link.rel='noopener noreferrer';
     actions.append(link);
   }
-  if (state === 'planned') {
-    const target = new URL('https://yumemayu.github.io/mirai/');
-    const draft = new URLSearchParams({from:'kondo',id:item.id,title:displayTitle(item).slice(0,80)});
-    if (url && url.href.length <= 2048) draft.set('url',url.href);
-    if (Number.isSafeInteger(item.price) && item.price > 0) draft.set('amount',String(item.price));
-    if (item.date) draft.set('date',item.date);
-    target.hash = draft.toString();
-    const budget = element('a',language === 'en' ? 'Plan a budget in Mirai' : 'みらいで予算を立てる');
-    budget.href = target.href;
-    budget.target = '_blank';
-    budget.rel = 'noopener noreferrer';
-    actions.append(budget);
-  }
+  if (state === 'planned') actions.append(miraiBudgetLink(item,url));
   const title = element('h3',displayTitle(item));
   if (item.regular) tags.prepend(element('span',t('定番'),'tag'));
   const place = item.type === 'おでかけ' && item.outingPlace ? element('p','📍 '+item.outingPlace,'outing-place') : null;
@@ -1941,6 +1959,10 @@ async function updateVisit(status) {
   }
   $('visitDialog').close();
   if ($('monthlyPlanDialog').open) renderMonthlyPlan();
+  if (status === 'planned' && visitStatus(item) === 'candidate') {
+    const saved = entries.find(entry => entry.id === item.id);
+    if (saved && visitStatus(saved) === 'planned') showMiraiHandoff(saved);
+  }
 }
 $('visitForm').onsubmit = event => { event.preventDefault(); updateVisit(visitTarget.status); };
 $('cancelVisit').onclick = () => $('visitDialog').close();
