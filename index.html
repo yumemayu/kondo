@@ -95,6 +95,18 @@ dialog[open] { animation: dialog-enter .2s ease-out; }
 #shareLine[hidden] { display: none; }
 @media(max-width:480px) { .bar { flex-wrap: wrap; } }
 .home-panel { margin: 0 0 24px; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); border-radius: 22px; background: #ffffffed; box-shadow: 0 12px 24px -21px #2939558a; }
+.stamp-paper { position:relative; border:2px dashed #d4badf; border-radius:18px; background:#fffcf7 radial-gradient(#e9dbe9 1px,transparent 1px) 0 0/14px 14px; padding:14px; }
+.stamp-paper .stamp-rally { max-width:440px; }
+.month-dashboard .stamp-paper { padding:14px; }
+#rallyArchive .stamp-paper { margin:12px 0; }
+#planSlots { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:10px; margin-block:12px; }
+#planSlots .plan-category { margin:0; min-width:0; padding:12px; border-radius:16px; }
+.plan-category h4 { color:var(--ink-tier); margin:0 0 8px; }
+.plan-add { min-height:44px; width:100%; font-weight:750; color:var(--ink-tier); border-color:var(--rim); }
+.plan-slot { margin-top:8px; padding:6px; border-radius:10px; background:#fff; }
+.plan-slot select { width:100%; min-width:0; }
+#specialPlan summary { cursor:pointer; padding:8px 0; }
+#specialPlan { grid-column:1/-1; }
 .rally-history { width:min(620px,calc(100% - 2rem)); }
 .rally-history li { margin-block:.45rem; }
 .rally-album { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:10px; }
@@ -633,6 +645,9 @@ const english = {
   "今月の整理":"This month",
   "今月のサマリー":"Monthly summary",
   "スタンプの記録":"Stamp history",
+  "特別な旅行":"Special trips",
+  "枠を追加":"Add a slot",
+  "枠を外す":"Remove slot",
   "この月のおでかけ記録はありません。":"No outings recorded this month.",
   "期限が近い順":"Ending soon",
   "今月のプラン":"This month’s plan",
@@ -1022,6 +1037,7 @@ function renderMonthDashboard(today) {
     return section;
   });
   const [planning,summary] = sections;
+  planning.classList.add('stamp-paper');
   let total = 0;
   if (plan) {
     let filled = 0, slots = 0;
@@ -1053,7 +1069,7 @@ function renderMonthDashboard(today) {
   $('monthDashboard').replaceChildren(...sections);
 }
 function rallyProgress(actual,total) {
-  const summary = element('div');
+  const summary = element('div',null,'stamp-paper');
   const actualLabel = t('実績')+' '+actual+'pt / '+t('目標')+' 8pt';
   summary.append(element('strong',actualLabel));
   if (actual >= 8) summary.append(element('span','❁ '+t('目標達成'),'rally-goal'));
@@ -2040,6 +2056,7 @@ function loadMonthlyPlan(month) {
   planVersion = plan?.version || 0;
   planDraft = Object.fromEntries(planCategories.map(category=>[category,[...(plan?.slots?.[category] || [])]]));
   planDirty = false;
+  if ($('specialPlan')) $('specialPlan').open = false;
   $('planNotice').textContent = '';
   renderMonthlyPlan();
 }
@@ -2052,20 +2069,20 @@ function renderMonthlyPlan() {
   let estimated = 0;
   const rows = planCategories.map(category=>{
     const picks = planDraft[category];
-    const row = element('fieldset','','plan-category');
-    row.append(element('legend',t(category)+' · '+outingPoints[category]+'pt'));
-    const countLabel = element('label',language==='en' ? 'Number of outings' : '回数');
-    const count = document.createElement('select');
-    for (let n=0;n<=20;n++) count.add(new Option(n,n));
-    count.value = picks.length;
-    count.onchange = () => {
-      const size = Number(count.value);
-      planDraft[category] = Array.from({length:size},(_,i)=>picks[i] || '');
+    const row = element('section',null,'plan-category');
+    row.dataset.trading = tradingTiers[category][0];
+    row.append(element('h4',t(category)+' · '+outingPoints[category]+'pt'));
+    const add = element('button','＋ '+t('枠を追加'),'plan-add');
+    add.type = 'button';
+    add.disabled = picks.length>=20;
+    add.onclick = () => {
+      picks.push('');
       planDirty = true;
       renderMonthlyPlan();
+      $('planSlots').querySelector('[data-category="'+category+'"] select:last-of-type')?.focus();
     };
-    countLabel.append(count);
-    row.append(countLabel);
+    row.dataset.category = category;
+    row.append(add);
     picks.forEach((id,index)=>{
       const item = byId.get(id);
       estimated += planSlotPoints(item,category);
@@ -2084,6 +2101,15 @@ function renderMonthlyPlan() {
         renderMonthlyPlan();
       };
       line.append(select);
+      const remove = element('button',t('枠を外す'));
+      remove.type = 'button';
+      remove.onclick = () => {
+        picks.splice(index,1);
+        planDirty = true;
+        renderMonthlyPlan();
+        $('planSlots').querySelector('[data-category="'+category+'"] .plan-add')?.focus();
+      };
+      line.append(remove);
       if (item) {
         const occurrences = picks.slice(0,index+1).filter(pick=>pick===id).length;
         const completed = item.regular ? visits.filter(visit=>visit.recurringSourceId===id).length >= occurrences
@@ -2105,7 +2131,11 @@ function renderMonthlyPlan() {
     });
     return row;
   });
-  $('planSlots').replaceChildren(...rows);
+  const special = element('details');
+  special.id = 'specialPlan';
+  special.open = Boolean($('specialPlan')?.open || planDraft['海外旅行'].length);
+  special.append(element('summary','✦ '+t('特別な旅行')),rows[planCategories.indexOf('海外旅行')]);
+  $('planSlots').replaceChildren(...rows.filter((row,index)=>planCategories[index]!=='海外旅行'),special);
   $('planTotals').textContent = t('計画')+' '+estimated+'pt / '+t('目標')+' 8pt · '+t('実績')+' '+actual+'pt · '+
     (estimated>=8 ? '✓ '+t('目標達成') : t('目標まで')+' '+(8-estimated)+'pt');
   $('planTotals').toggleAttribute('data-goal',estimated>=8);
