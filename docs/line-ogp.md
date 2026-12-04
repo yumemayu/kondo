@@ -12,10 +12,18 @@
    トークン本体をアプリに返す。ハッシュしか残らないので、DBが漏れても
    リンクは復元できない。
 3. アプリは共有リンクとして
-   `https://bqzeidginnblgzbdwtvu.supabase.co/functions/v1/share-card?t=<トークン>`
+   `https://kondo-eight.vercel.app/api/share?t=<トークン>`
    をメッセージに入れる。
-4. Edge Function `share-card` はトークンを受け取り、公開関数
-   `public.kondo_shared_card(token)` でそのカード1件だけを引く。
+4. 共有ページは Vercel のサーバーレス関数（このリポジトリの
+   `api/share.js`、プロジェクト `kondo`）が担う。トークンを受け取り、
+   公開関数 `public.kondo_shared_card(token)` でそのカード1件だけを引く。
+   - 置き場所が Vercel なのは、共有ページが正式な `text/html` で
+     配信される必要があるため。Supabase Edge Function は共有ドメイン
+     （*.supabase.co）では HTML が強制的に `text/plain` に落とされ、
+     GAS の HtmlService は OGP タグがスクリプト内に埋め込まれて
+     クローラーから読めない。どちらも実測で確認済み（2026-12-04）。
+     Edge Function `share-card` と GAS の `share.gs`（デプロイ v25）は
+     残置されているが未使用。
    - クローラー（LINEなど）には、カードのタイトル・種別・カテゴリ・
      ラベル・画像から組み立てたOGP付きHTMLを返す。
    - 人のブラウザは、アプリ本体
