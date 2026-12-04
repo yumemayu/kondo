@@ -2666,10 +2666,12 @@ async function showShare(item, list = false) {
 $('sharePage').onclick = () => showShare(null);
 $('shareList').onclick = () => showShare(null,true);
 $('closeShare').onclick = () => $('shareDialog').close();
+$('shareLine').onclick = () => setTimeout(() => $('shareDialog').close(), 300);
 $('copyShare').onclick = async () => {
   try {
     await navigator.clipboard.writeText($('shareText').value);
     $('shareStatus').textContent = t('コピーしました。');
+    setTimeout(() => $('shareDialog').close(), 800);
   } catch {
     $('shareText').focus();
     $('shareText').select();
