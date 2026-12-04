@@ -41,14 +41,24 @@ const NOT_FOUND_HTML = `<!DOCTYPE html>
 </body>
 </html>`;
 
-module.exports = async (req, res) => {
-  const token = typeof req.query.t === "string" ? req.query.t : "";
-  res.setHeader("Content-Type", "text/html; charset=utf-8");
-  if (!/^[a-f0-9]{64}$/.test(token)) {
-    res.status(404).send(NOT_FOUND_HTML);
-    return;
+const BROWSER_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+
+// Some image hosts (notably images.amazon.com) refuse non-browser agents
+// such as LINE's crawler with intermittent 403s. For those, og:image
+// points back at this function in image mode (?img=1), which fetches the
+// image server-side with a browser user agent and streams it through.
+function needsImageProxy(imageUrl) {
+  try {
+    const host = new URL(imageUrl).hostname;
+    return host === "images.amazon.com" || host === "m.media-amazon.com" ||
+      host.endsWith(".media-amazon.com");
+  } catch {
+    return false;
   }
-  let card = null;
+}
+
+async function fetchCard(token) {
   try {
     const response = await fetch(RPC_URL, {
       method: "POST",
@@ -59,10 +69,56 @@ module.exports = async (req, res) => {
       },
       body: JSON.stringify({ token }),
     });
-    if (response.ok) card = await response.json();
+    if (response.ok) return await response.json();
   } catch {
-    card = null;
+    // fall through
   }
+  return null;
+}
+
+module.exports = async (req, res) => {
+  const token = typeof req.query.t === "string" ? req.query.t : "";
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.status(404).send(NOT_FOUND_HTML);
+    return;
+  }
+  const card = await fetchCard(token);
+  if (req.query.img !== undefined) {
+    const imageUrl = card && typeof card.imageUrl === "string"
+      ? card.imageUrl
+      : "";
+    if (!/^https:\/\//.test(imageUrl)) {
+      res.status(404).send("not found");
+      return;
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const imgRes = await fetch(imageUrl, {
+          headers: {
+            "User-Agent": BROWSER_UA,
+            Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+          },
+        });
+        if (imgRes.ok) {
+          const buf = Buffer.from(await imgRes.arrayBuffer());
+          res.setHeader(
+            "Content-Type",
+            imgRes.headers.get("content-type") || "image/jpeg",
+          );
+          res.setHeader("Content-Length", String(buf.length));
+          res.setHeader("Cache-Control", "public, max-age=86400");
+          res.status(200).send(buf);
+          return;
+        }
+      } catch {
+        // retry once, then give up
+      }
+    }
+    res.status(404).send("image unavailable");
+    return;
+  }
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
   if (!card || typeof card.title !== "string" || typeof card.url !== "string") {
     res.status(404).send(NOT_FOUND_HTML);
     return;
@@ -82,11 +138,14 @@ module.exports = async (req, res) => {
     `${card.type} › ${card.category}`,
     labels.join("・"),
   ].filter(Boolean).join(" ");
-  const image =
+  let image =
     typeof card.imageUrl === "string" && /^https:\/\//.test(card.imageUrl) &&
       !card.imageUrl.startsWith("https://kondo-storage.invalid/")
       ? card.imageUrl
       : "";
+  if (image && needsImageProxy(image)) {
+    image = `https://kondo-eight.vercel.app/api/share?t=${token}&img=1`;
+  }
   const html = `<!DOCTYPE html>
 <html lang="ja">
 <head>
