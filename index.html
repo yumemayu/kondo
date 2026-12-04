@@ -918,6 +918,10 @@ let supportsMemberNames = false;
 const GAS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyzRXUAMfp5kLxefHIvR8eEWxigWOA0_3eWcKl7PJd6dUr0Selm2IoHHRbMoqt8WK6bmQ/exec';
 const familyEnabled = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(GAS_ENDPOINT);
 const familySessionKey = 'kondo-gas-session:' + GAS_ENDPOINT;
+const SUPABASE_RPC_URL = 'https://bqzeidginnblgzbdwtvu.supabase.co/rest/v1/rpc/kondo_family_trial_request';
+const SUPABASE_KEY = 'sb_publishable_Tg3DPFpMGTL89x8CrPXm_Q_vCQM-m-7';
+const PREVIEW_FN_URL = 'https://bqzeidginnblgzbdwtvu.supabase.co/functions/v1/preview';
+const SHARE_CARD_URL = 'https://bqzeidginnblgzbdwtvu.supabase.co/functions/v1/share-card';
 const themes = saved.themes || {};
 const listRoutes = {outings:'おでかけ',wishlist:'ほしいもの',ideas:'アイディア'};
 const routeFor = name => Object.keys(listRoutes).find(key => listRoutes[key] === name);
@@ -1437,6 +1441,16 @@ const productPreviewHosts = new Set([
   'jp.shein.com','www.shein.com','m.shein.com','shein.com',
   'ja.aliexpress.com','www.aliexpress.com','m.aliexpress.com','aliexpress.com'
 ]);
+async function fetchCoverData(source) {
+  const response = await fetch(PREVIEW_FN_URL,{
+    method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},
+    body:JSON.stringify({image:source}),credentials:'omit',signal:AbortSignal.timeout(25000)
+  });
+  if (!response.ok) throw new Error('image_fetch_failed');
+  const result = await response.json();
+  if (typeof result?.data !== 'string' || !result.data) throw new Error('image_fetch_failed');
+  return result.data;
+}
 async function lookupMetadata(url) {
   if (!url || url.protocol !== 'https:' || url.port) return {};
   const id = youtubeId(url);
@@ -1447,9 +1461,9 @@ async function lookupMetadata(url) {
       url:'https://www.youtube.com/watch?v='+id,format:'json'
     });
   } else if (familyEnabled && (productPreviewHosts.has(url.hostname) || ['www.jalan.net','travel.rakuten.co.jp','www.ikyu.com','www.jtb.co.jp'].includes(url.hostname))) {
-    endpoint = GAS_ENDPOINT;
-    options = {...options,signal:AbortSignal.timeout(productPreviewHosts.has(url.hostname) ? 25000 : 2500),method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
-      body:JSON.stringify({action:'preview',url:url.origin+url.pathname+url.search})};
+    endpoint = PREVIEW_FN_URL;
+    options = {...options,signal:AbortSignal.timeout(productPreviewHosts.has(url.hostname) ? 25000 : 2500),method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},
+      body:JSON.stringify({url:url.origin+url.pathname+url.search})};
   } else return {};
   try {
     const response = await fetch(endpoint,options);
@@ -2496,7 +2510,8 @@ form.onsubmit = async event => {
             reader.readAsDataURL(selectedPhoto);
           });
         }
-        const result=await requestFamily('/api/storeImage',selectedPhoto?{data}:{source:photoUrls[0]});
+        if(!selectedPhoto) data=await fetchCoverData(photoUrls[0]);
+        const result=await requestFamily('/api/storeImage',{data});
         if(!$('editor').open||field('url').value.trim()!==raw)return;
         item.imageUrl=result.reference;
       }catch{
@@ -2617,13 +2632,19 @@ function readSharedCard(hash) {
     return {...item,url:url.href,title:item.title.slice(0,120),labels};
   } catch { return null; }
 }
-function showShare(item, list = false) {
+async function showShare(item, list = false) {
   const page = pageLink(location.href);
   if (list && page) {
     page.searchParams.set('list',routeFor(type));
     if (family) page.searchParams.set('space','family');
   }
-  const cardLink = item && shareCardLink(page,item);
+  let cardLink = item && shareCardLink(page,item);
+  if (item && family) {
+    try {
+      const shared = await requestFamily('/api/shareCard',{id:item.id});
+      if (shared?.token) cardLink = SHARE_CARD_URL+'?t='+shared.token;
+    } catch {}
+  }
   const labels = item?.labels.slice(0,12).map(label => label.slice(0,40)).join('・');
   const message = item
     ? [t('こんど')+'｜'+item.title, t(item.type)+' › '+t(item.category), labels, cardLink || item.url].filter(Boolean).join('\n')
@@ -2699,10 +2720,10 @@ async function requestFamily(path, data = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(),15000);
   try {
-    const response = await fetch(GAS_ENDPOINT,{
-      method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
-      body:JSON.stringify({...data,action:path.slice(5),session}),
-      credentials:'omit',redirect:'follow',signal:controller.signal
+    const response = await fetch(SUPABASE_RPC_URL,{
+      method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},
+      body:JSON.stringify({request:{...data,action:path.slice(5),session}}),
+      credentials:'omit',redirect:'error',signal:controller.signal
     });
     const result = await response.json();
     if (!response.ok || result.error) throw new Error(result.error || 'connection_failed');
