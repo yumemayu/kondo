@@ -517,6 +517,20 @@ dialog.home-shuffle form { margin-top:10px; }
 <p class="muted" id="familyHint"></p>
 <label id="joinNameField" hidden>ニックネーム <input id="joinName" maxlength="30" autocomplete="nickname"></label>
 <p id="memberNames" hidden></p>
+<div id="authBox">
+<p class="muted" id="authStatus" hidden></p>
+<p class="muted" id="authPrompt" hidden></p>
+<div id="authEmailBox">
+<label>メールアドレス <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
+<div class="row"><button id="sendAuthCode" type="button">確認コードを送る</button></div>
+</div>
+<div id="authCodeBox" hidden>
+<label>確認コード（メールで届いた6桁） <input id="authCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+<div class="row"><button id="verifyAuthCode" type="button" class="primary">コードを確認する</button><button id="cancelAuthCode" type="button">もどる</button></div>
+</div>
+<div class="row"><button id="signOutAuth" type="button" hidden>サインアウト</button></div>
+<p id="memberLinks" hidden></p>
+</div>
 <label id="setupField">初回セットアップコード <input id="setupCode" type="password" autocomplete="off"></label>
 <div class="row"><button id="createFamily">家族スペースを作る</button><button id="joinFamily" hidden>招待を承認する</button><button id="makeInvite" hidden>家族を招待する</button><button id="sharePage" type="button">ページを共有</button><button id="closeFamily">閉じる</button></div>
 <label id="inviteResult" hidden>招待リンク <input id="inviteLink" readonly><button id="copyInvite">コピー</button><a id="lineInvite" target="_blank" rel="noopener noreferrer">LINEで送る</a></label>
@@ -645,6 +659,29 @@ const english = {
   "接続できませんでした。時間をおいて再度お試しください。": "Could not connect. Please try again.",
   "ほかの人がこのカードを編集しました。カードを開き直してください。": "Someone edited this card. Close and reopen it before editing again.",
   "こんどの家族スペースに招待しました": "Join our Next Together family space",
+  "メールアドレス": "Email address",
+  "確認コードを送る": "Send sign-in code",
+  "確認コード（メールで届いた6桁）": "Sign-in code (6 digits from the email)",
+  "コードを確認する": "Verify code",
+  "もどる": "Back",
+  "サインアウト": "Sign out",
+  "メールログイン": "Email sign-in",
+  "メールでログイン中": "Signed in with email",
+  "メールでログインしました。": "Signed in with email.",
+  "連携済み": "linked",
+  "未連携": "not linked",
+  "メンバー": "Member",
+  "メンバーの連携状況": "Member sign-in status",
+  "この端末のログインをメール確認に移行できます。メールアドレスを入れると、6桁の確認コードが届きます。": "You can move this device's sign-in to email verification. Enter your email address and we'll send a 6-digit code.",
+  "参加済みのメンバーは、連携したメールアドレスでログインできます。": "Members who linked an email address can sign in with it here.",
+  "確認コードを送りました。メールを確認してください。": "We sent a sign-in code. Check your email.",
+  "コードが違うか、期限が切れています。もう一度お試しください。": "That code is incorrect or expired. Please try again.",
+  "メールログインと連携しました。次回からメールでログインできます。": "Email sign-in is linked. You can sign in with your email from now on.",
+  "メールアドレスを入力してください。": "Enter your email address.",
+  "コードの送信に失敗しました。メールアドレスを確認してください。": "Could not send the code. Check the email address.",
+  "家族スペースにはまだ参加していません。招待リンクを開くと参加できます。": "You're not a member of this family space yet. Open an invite link to join.",
+  "このメールアドレスは別のメンバーと連携済みです。": "This email is already linked to another member.",
+  "メールの確認が先に必要です。": "Email verification is needed first.",
   "表示言語": "Language",
   "シャッフル": "Shuffle",
   "家から何分？（任意）": "Minutes from home (optional)",
@@ -920,6 +957,64 @@ const familyEnabled = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
 const familySessionKey = 'kondo-gas-session:' + GAS_ENDPOINT;
 const SUPABASE_RPC_URL = 'https://bqzeidginnblgzbdwtvu.supabase.co/rest/v1/rpc/kondo_family_trial_request';
 const SUPABASE_KEY = 'sb_publishable_Tg3DPFpMGTL89x8CrPXm_Q_vCQM-m-7';
+const SUPABASE_AUTH_URL = 'https://bqzeidginnblgzbdwtvu.supabase.co/auth/v1';
+const authSessionKey = 'kondo-supabase-auth:' + GAS_ENDPOINT;
+let authSession = null;
+try { authSession = JSON.parse(localStorage.getItem(authSessionKey)) || null; } catch { authSession = null; }
+let supportsAuthLink = false;
+function saveAuthSession(value) {
+  authSession = value;
+  try {
+    if (value) localStorage.setItem(authSessionKey,JSON.stringify(value));
+    else localStorage.removeItem(authSessionKey);
+  } catch {}
+}
+async function authRequest(path, body, token) {
+  const response = await fetch(SUPABASE_AUTH_URL + path,{
+    method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(token ? {Authorization:'Bearer '+token} : {})},
+    body:JSON.stringify(body),credentials:'omit',redirect:'error'
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error_description || result.msg || 'auth_failed');
+  return result;
+}
+function storeAuthResult(result) {
+  if (!result?.access_token || !result?.user) return null;
+  const session = {
+    accessToken: result.access_token,
+    refreshToken: result.refresh_token,
+    expiresAt: result.expires_at || Math.floor(Date.now()/1000) + (result.expires_in || 3600),
+    userId: result.user.id,
+    email: result.user.email || ''
+  };
+  saveAuthSession(session);
+  return session;
+}
+async function authAccessToken() {
+  if (!authSession?.accessToken) return null;
+  if (authSession.expiresAt - Math.floor(Date.now()/1000) > 60) return authSession.accessToken;
+  if (!authSession.refreshToken) { saveAuthSession(null); return null; }
+  try {
+    const result = await authRequest('/token?grant_type=refresh_token',{refresh_token:authSession.refreshToken});
+    return storeAuthResult(result)?.accessToken || null;
+  } catch {
+    saveAuthSession(null);
+    return null;
+  }
+}
+async function sendSignInCode(email) {
+  await authRequest('/otp',{email,create_user:true});
+}
+async function verifySignInCode(email, code) {
+  return storeAuthResult(await authRequest('/verify',{email,token:code,type:'email'}));
+}
+async function signOutAuth() {
+  const token = authSession?.accessToken;
+  if (token) {
+    try { await authRequest('/logout',{},token); } catch {}
+  }
+  saveAuthSession(null);
+}
 const PREVIEW_FN_URL = 'https://bqzeidginnblgzbdwtvu.supabase.co/functions/v1/preview';
 const SHARE_CARD_URL = 'https://kondo-eight.vercel.app/api/share';
 const themes = saved.themes || {};
@@ -2710,21 +2805,24 @@ $('shuffleHome').onclick = () => {
   }
 };
 async function requestFamily(path, data = {}) {
+  const authToken = await authAccessToken().catch(() => null);
   let session;
   try {
     session = localStorage.getItem(familySessionKey);
-    if (!session && path !== '/api/state') {
+    if (!session && !authToken && path !== '/api/state') {
       session = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2,'0')).join('');
       localStorage.setItem(familySessionKey,session);
     }
   } catch { throw new Error('family_storage'); }
-  if (!session && path === '/api/state') return {memberId:null,supportsMemberNames:true};
+  if (!session && !authToken && path === '/api/state') return {memberId:null,supportsMemberNames:true};
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(),15000);
   try {
+    const payload = {...data,action:path.slice(5)};
+    if (session) payload.session = session;
     const response = await fetch(SUPABASE_RPC_URL,{
-      method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},
-      body:JSON.stringify({request:{...data,action:path.slice(5),session}}),
+      method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(authToken ? {Authorization:'Bearer '+authToken} : {})},
+      body:JSON.stringify({request:payload}),
       credentials:'omit',redirect:'error',signal:controller.signal
     });
     const result = await response.json();
@@ -2737,6 +2835,7 @@ async function requestFamily(path, data = {}) {
 }
 function acceptFamily(snapshot) {
   supportsMemberNames = Boolean(snapshot.supportsMemberNames);
+  supportsAuthLink = Boolean(snapshot.supportsAuthLink);
   if (!snapshot.memberId) return;
   family = snapshot;
   setOutingCategories(Boolean(snapshot.supportsExpandedOutingCategories),Boolean(snapshot.supportsArtActivityCategories));
@@ -2783,9 +2882,30 @@ function showFamilyDialog() {
   if (transfer) $('familyHint').textContent = t(family
     ? 'このブラウザはすでに家族スペースに参加しています。'
     : '引き継ぐと元のブラウザからは参加できなくなります。');
+  // Supabase Auth (email code) sign-in and linking.
+  const linked = Boolean(family?.authLinked);
+  const signedIn = Boolean(authSession?.email);
+  $('authStatus').hidden = !(linked || signedIn);
+  $('authStatus').textContent = linked
+    ? t('メールログイン')+'：'+(family.authEmail || authSession?.email || '')+'（'+t('連携済み')+'）'
+    : signedIn ? t('メールでログイン中')+'：'+authSession.email : '';
+  $('authPrompt').hidden = !((family && !linked && supportsAuthLink) || (!family && !signedIn));
+  $('authPrompt').textContent = family && !linked && supportsAuthLink
+    ? t('この端末のログインをメール確認に移行できます。メールアドレスを入れると、6桁の確認コードが届きます。')
+    : t('参加済みのメンバーは、連携したメールアドレスでログインできます。');
+  $('authCodeBox').hidden = true;
+  $('authEmailBox').hidden = linked || (!family && signedIn);
+  $('signOutAuth').hidden = !signedIn;
+  const links = family?.owner && Array.isArray(family.memberLinks) ? family.memberLinks : [];
+  $('memberLinks').hidden = !links.length;
+  $('memberLinks').textContent = links.length
+    ? t('メンバーの連携状況')+' · '+links.map(m => (m.name || t('メンバー'))+'：'+(m.linked ? t('連携済み') : t('未連携'))).join('、')
+    : '';
   if (!$('familyDialog').open) $('familyDialog').showModal();
 }
 function familyErrorMessage(error) {
+  if (error.message === 'already_linked') return 'このメールアドレスは別のメンバーと連携済みです。';
+  if (error.message === 'auth_required') return 'メールの確認が先に必要です。';
   if (error.message === 'invalid_transfer') return '引き継ぎリンクの期限が切れたか、使用済みです。';
   if (error.message === 'transfer_target_joined') return 'このブラウザはすでに家族スペースに参加しています。';
   const messages = {"invalid_invite":"招待が無効か、期限が切れています。","invalid_setup":"セットアップコードを確認してください。","invalid_name":"ニックネームを30文字以内で入力してください。","member_limit":"家族スペースの参加人数が上限に達しています。","family_storage":"参加情報を保存できません。このリンクをSafariで開いてください。","family_timeout":"家族スペースへの接続に時間がかかっています。もう一度お試しください。"};
@@ -2809,10 +2929,70 @@ $('createFamily').onclick = () => familyDialogAction(async () => {
 $('joinFamily').onclick = () => familyDialogAction(async () => {
   const name = $('joinName').value.trim();
   if (supportsMemberNames && !name) { $('familyNotice').textContent=t('ニックネームを入力してください。'); $('joinName').focus(); return; }
-  acceptFamily(await requestFamily('/api/join',{code:location.hash.slice(8),name}));
+  if (authSession?.accessToken) acceptFamily(await requestFamily('/api/acceptInvite',{code:location.hash.slice(8),name}));
+  else acceptFamily(await requestFamily('/api/join',{code:location.hash.slice(8),name}));
   $('joinName').value='';
   history.replaceState(null,'',location.pathname + location.search);
   $('familyDialog').close();
+});
+let pendingAuthEmail = '';
+$('sendAuthCode').onclick = () => familyDialogAction(async () => {
+  const email = $('authEmail').value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('familyNotice').textContent=t('メールアドレスを入力してください。'); $('authEmail').focus(); return; }
+  try { await sendSignInCode(email); }
+  catch { $('familyNotice').textContent=t('コードの送信に失敗しました。メールアドレスを確認してください。'); return; }
+  pendingAuthEmail = email;
+  $('authEmailBox').hidden = true;
+  $('authCodeBox').hidden = false;
+  $('familyNotice').textContent = t('確認コードを送りました。メールを確認してください。');
+  $('authCode').focus();
+});
+$('cancelAuthCode').onclick = () => {
+  $('authCodeBox').hidden = true;
+  $('authEmailBox').hidden = Boolean(family?.authLinked) || (!family && Boolean(authSession?.email));
+  $('familyNotice').textContent = '';
+};
+$('verifyAuthCode').onclick = () => familyDialogAction(async () => {
+  const code = $('authCode').value.trim();
+  let session = null;
+  if (/^\d{6}$/.test(code)) {
+    try { session = await verifySignInCode(pendingAuthEmail,code); } catch { session = null; }
+  }
+  if (!session) { $('familyNotice').textContent=t('コードが違うか、期限が切れています。もう一度お試しください。'); return; }
+  $('authCode').value = '';
+  $('authCodeBox').hidden = true;
+  if (family && supportsAuthLink && !family.authLinked) {
+    try {
+      acceptFamily(await requestFamily('/api/linkAccount',{}));
+      $('familyNotice').textContent = t('メールログインと連携しました。次回からメールでログインできます。');
+    } catch(error) {
+      $('familyNotice').textContent = t(familyErrorMessage(error));
+    }
+    showFamilyDialog();
+    return;
+  }
+  const snapshot = await requestFamily('/api/state');
+  if (snapshot.memberId) {
+    acceptFamily(snapshot);
+    $('familyNotice').textContent = t('メールでログインしました。');
+  } else if (location.hash.startsWith('#family=')) {
+    if (!$('joinName').value) $('joinName').value = (session.email || '').split('@')[0].slice(0,30);
+    $('familyNotice').textContent = t('招待を承認すると、このブラウザから家族のカードに投票できます。');
+  } else {
+    $('familyNotice').textContent = t('家族スペースにはまだ参加していません。招待リンクを開くと参加できます。');
+  }
+  showFamilyDialog();
+});
+$('signOutAuth').onclick = () => familyDialogAction(async () => {
+  await signOutAuth();
+  const snapshot = await requestFamily('/api/state');
+  if (!snapshot.memberId && family) {
+    family = null;
+    entries = personalEntries();
+    $('person').parentElement.hidden = false;
+    render();
+  } else if (snapshot.memberId) acceptFamily(snapshot);
+  showFamilyDialog();
 });
 $('makeTransfer').onclick = () => familyDialogAction(async () => {
   const {code} = await requestFamily('/api/makeTransfer');
