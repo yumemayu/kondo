@@ -1001,7 +1001,9 @@ async function authAccessToken() {
 }
 const AUTH_REDIRECT_URL = 'https://yumemayu.github.io/kondo/';
 async function sendSignInLink(email) {
-  await authRequest('/otp',{email,create_user:true,options:{emailRedirectTo:AUTH_REDIRECT_URL}});
+  // The Auth API reads the post-login redirect from the redirect_to query
+  // parameter (as supabase-js sends it), not from the JSON body — pass both.
+  await authRequest('/otp?redirect_to='+encodeURIComponent(AUTH_REDIRECT_URL),{email,create_user:true,options:{emailRedirectTo:AUTH_REDIRECT_URL}});
 }
 async function authFetchUser(token) {
   try {
