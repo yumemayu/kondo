@@ -523,6 +523,7 @@ dialog.home-shuffle form { margin-top:10px; }
 <div id="authEmailBox">
 <label>メールアドレス <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
 <div class="row"><button id="sendAuthLink" type="button">ログインリンクを送る</button></div>
+<div class="row"><button id="signInGoogle" type="button">Googleでログイン</button></div>
 </div>
 <div id="authSentBox" hidden>
 <p class="muted" id="authSentText"></p>
@@ -661,6 +662,7 @@ const english = {
   "こんどの家族スペースに招待しました": "Join our Next Together family space",
   "メールアドレス": "Email address",
   "ログインリンクを送る": "Email me a sign-in link",
+  "Googleでログイン": "Sign in with Google",
   "ログインリンクを送りました。メールを確認して、リンクを開いてください。このページは閉じて大丈夫です。": "We emailed you a sign-in link. Open the link in the email to finish signing in. You can close this page.",
   "リンクの送信に失敗しました。メールアドレスを確認してください。": "Could not send the link. Check the email address.",
   "もどる": "Back",
@@ -2989,6 +2991,14 @@ $('sendAuthLink').onclick = () => familyDialogAction(async () => {
   $('authSentText').textContent = t('ログインリンクを送りました。メールを確認して、リンクを開いてください。このページは閉じて大丈夫です。');
   $('familyNotice').textContent = '';
 });
+$('signInGoogle').onclick = () => {
+  // Keep a pending invite across the Google round-trip, same as the
+  // email-link flow; the landing handler restores it as #family=.
+  if (location.hash.startsWith('#family=')) {
+    try { sessionStorage.setItem('kondo-pending-invite',location.hash.slice(8)); } catch {}
+  }
+  location.href = SUPABASE_AUTH_URL + '/authorize?provider=google&redirect_to=' + encodeURIComponent(AUTH_REDIRECT_URL);
+};
 $('cancelAuthLink').onclick = () => {
   $('authSentBox').hidden = true;
   $('authEmailBox').hidden = Boolean(family?.authLinked) || (!family && Boolean(authSession?.email));
