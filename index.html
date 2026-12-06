@@ -2832,6 +2832,8 @@ function displaySharedCard() {
   suggestEditorCategory = false;
   field('labels').value = shared.labels.join('、');
   syncTravelField();
+  // Everything is prefilled from the shared card: show Save right away.
+  setEditorStep(true);
 }
 window.addEventListener('hashchange',displaySharedCard);
 $('openShuffle').onclick = () => {
@@ -3083,6 +3085,9 @@ function openIncomingLink() {
   const sharedTitle = page.searchParams.get('title')?.trim();
   if (sharedTitle && !urlFrom(sharedTitle)) field('title').value=sharedTitle.slice(0,120);
   field('url').dispatchEvent(new Event('input'));
+  // A link shared into the app is ready to save as-is: skip the
+  // type/category step's Next button and show Save right away.
+  setEditorStep(true);
   for (const key of ['url','text','title']) page.searchParams.delete(key);
   if (fragment) page.hash='';
   history.replaceState(history.state,'',page.href);
