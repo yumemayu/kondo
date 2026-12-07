@@ -897,7 +897,8 @@ const english = {
   "選択した文章をコピーしてください。": "Copy the selected text.",
   "共有カードを読み込めませんでした。": "Could not open the shared card.",
   "共有カードを保存": "Save shared card",
-  "家族で「こんど」を使おう！": "Let’s make plans with Next Together!"
+  "家族で「こんど」を使おう！": "Let’s make plans with Next Together!",
+  "予算立て済み": "Budget planned"
 };
 const languageKey = 'kondo-language';
 let language = 'ja';
@@ -1357,6 +1358,7 @@ function renderShufflePick(advance = false) {
       (item.type==='ほしいもの' && wishlistPointsEnabled() && (item.points != null || wishlistBudgetPoints(item.price) != null))) {
     button.append(element('span',pointsFor(item)+'pt','home-chip'));
   }
+  if (item.miraiBudgeted) button.append(element('span','💰'+t('予算立て済み'),'home-chip'));
   for (const label of ['有料','無料']) {
     if (item.labels?.includes(label)) button.append(element('span',t(label),'home-chip'));
   }
@@ -1988,6 +1990,7 @@ function card(item) {
   if (state === 'planned') actions.append(miraiBudgetLink(item,url));
   const title = element('h3',displayTitle(item));
   if (item.regular) tags.prepend(element('span',t('定番'),'tag'));
+  if (item.miraiBudgeted) tags.prepend(element('span','💰'+t('予算立て済み'),'tag'));
   const place = item.type === 'おでかけ' && item.outingPlace ? element('p','📍 '+item.outingPlace,'outing-place') : null;
   const note = language === 'en' ? item.noteEn || item.noteJa : item.noteJa || item.noteEn;
   const alternateTitle = language === 'en' ? item.titleEn && item.title : item.titleEn;
@@ -2546,7 +2549,7 @@ $('deleteCard').onclick = async () => {
 field('url').oninput = () => {
   resetEditorPhoto();
   const url = urlFrom(field('url').value);
-  $('source').textContent = url ? t(linkSource(url)) : '';
+  $('source').textContent = (url ? t(linkSource(url)) : '') + (editing?.miraiBudgeted ? (url ? ' · ' : '') + '💰' + t('予算立て済み') : '');
   $('editorPreview').hidden = !(postEmbed(url) || pinterestId(url));
   updateCategorySuggestion();
 };
@@ -3062,7 +3065,24 @@ async function refreshFamily() {
     } else if (JSON.stringify(snapshot)!==JSON.stringify(family)) acceptFamily(snapshot);
   } catch {} finally { familyBusy=false; }
 }
+function handleBudgetedCard() {
+  if (!location.hash.startsWith('#budgeted=')) return false;
+  let id = location.hash.slice('#budgeted='.length);
+  try { id = decodeURIComponent(id); } catch {}
+  id = id.trim();
+  try { history.replaceState(null,'',location.pathname+location.search); } catch {}
+  if (!id) return true;
+  const item = entries.find(entry => entry.id === id);
+  if (!item || item.miraiBudgeted) return true;
+  const updated = {...item,miraiBudgeted:true};
+  const message = language === 'en'
+    ? 'Marked "'+displayTitle(item)+'" as budget planned'
+    : '「'+displayTitle(item)+'」を予算立て済みにしました';
+  commit(entries.map(entry => entry.id===id ? updated : entry),message);
+  return true;
+}
 function openIncomingLink() {
+  if (handleBudgetedCard()) return;
   const page = new URL(location.href);
   const fragment = page.hash.startsWith('#add=');
   if (!fragment && !page.searchParams.has('url') && !page.searchParams.has('text')) {
@@ -3094,7 +3114,7 @@ function openIncomingLink() {
   history.replaceState(history.state,'',page.href);
 }
 window.addEventListener('hashchange', () => {
-  if (location.hash.startsWith('#add=') && !$('add').disabled && !$('editor').open) openIncomingLink();
+  if ((location.hash.startsWith('#add=') || location.hash.startsWith('#budgeted=')) && !$('add').disabled && !$('editor').open) openIncomingLink();
 });
 if ('serviceWorker' in navigator && location.protocol==='https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn(error)));
