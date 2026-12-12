@@ -231,6 +231,10 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #editorCategoryButtons button { min-height:44px; padding:6px; font-size:.92rem; }
 #editorCategoryButtons button[aria-pressed="true"] { border-color:var(--accent-text); font-weight:700; }
 #editorCategoryButtons button[aria-pressed="true"]::before { content:"✓ " / ""; }
+#editorTypeButtons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+#editorTypeButtons button { min-height:44px; padding:6px; font-size:.92rem; }
+#editorTypeButtons button[aria-pressed="true"] { border-color:var(--accent-text); font-weight:700; }
+#editorTypeButtons button[aria-pressed="true"]::before { content:"✓ " / ""; }
 #listFilters { margin:12px 0; }
 #listFilters summary { cursor:pointer; padding:9px 13px; width:fit-content; border:1px solid var(--line); border-radius:12px; background:#fff; font-weight:700; }
 #categories { margin-top:8px; }
@@ -438,7 +442,7 @@ dialog.home-shuffle form { margin-top:10px; }
 <div class="row"><button type="button" id="closePlan">閉じる</button><button type="button" class="primary" id="savePlan">計画を保存</button></div>
 </dialog>
 <dialog id="editor"><form id="editForm"><div class="editor-heading"><h3 id="editTitle">リンクを追加</h3><button type="button" id="deleteCard" class="card-delete" hidden>カードを削除</button></div>
-<label>リスト <select name="type"></select></label>
+<fieldset class="editor-categories"><legend>リスト</legend><select name="type" hidden></select><div id="editorTypeButtons"></div></fieldset>
 <fieldset class="editor-categories">
 <legend>カテゴリ</legend>
 <select name="category" hidden></select>
@@ -451,8 +455,9 @@ dialog.home-shuffle form { margin-top:10px; }
 <p id="source" class="muted"></p>
 <button id="editorPreview" type="button" hidden>投稿をプレビュー</button>
 <label>タイトル（任意） <input name="title" maxlength="120"></label>
+<p class="muted">詳細は入れなくて大丈夫です。あとでAIが入れます。</p>
 <details id="editorDetails">
-<summary>詳細を追加</summary>
+<summary id="editorDetailsSummary">詳細を追加</summary>
 <div id="cardLanguageFields" hidden>
 <label>英語タイトル（任意） <input name="titleEn" lang="en" maxlength="120"></label>
 <label>日本語メモ（任意） <input name="noteJa" lang="ja" maxlength="500"></label>
@@ -631,6 +636,7 @@ const english = {
   "元の投稿を開く":"Open original post",
   "表示されない場合は元の投稿を開いてください。":"If the preview is unavailable, open the original post.",
   "詳細を追加":"Add details",
+  "詳細は入れなくて大丈夫です。あとでAIが入れます。":"You don't need to fill in the details. AI will add them later.",
   "共有リンクを読み取れませんでした。":"Could not read the shared link.",
   "ニックネーム":"Nickname",
   "ニックネームを入力してください。":"Enter a nickname.",
@@ -2198,6 +2204,27 @@ function markEditorCategory() {
     button.setAttribute('aria-pressed',String(button.value === selected));
   }
 }
+function markEditorType() {
+  const selected = field('type').value;
+  for (const button of $('editorTypeButtons').children) {
+    button.setAttribute('aria-pressed',String(button.value === selected));
+  }
+}
+function setEditorTypes(selected) {
+  const select = field('type');
+  options(select,Object.keys(groups),Object.keys(groups).includes(selected) ? selected : 'おでかけ');
+  $('editorTypeButtons').replaceChildren(...Object.keys(groups).map(value => {
+    const button = element('button',t(value));
+    button.type = 'button';
+    button.value = value;
+    button.onclick = () => {
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+    return button;
+  }));
+  markEditorType();
+}
 function setEditorCategories(values, selected) {
   const select = field('category');
   if (editing?.type === field('type').value && selected === editing.category && !values.includes(selected)) values = [...values,selected];
@@ -2262,6 +2289,7 @@ field('type').onchange = () => {
   suggestEditorCategory = !editing;
   updateCategorySuggestion();
   syncTravelField();
+  markEditorType();
 };
 form.addEventListener('invalid', event => {
   const details = $('editorDetails');
@@ -2500,12 +2528,12 @@ function openEditor(item) {
   suggestEditorCategory = !item && (category==='すべて' || category==='未分類');
   form.reset();
   $('privatePhotoFile').hidden=!family?.supportsPrivateImages;
-  $('editorDetails').open=Boolean(item);
+  $('editorDetails').open=false;
   $('deleteCard').hidden = !item || Boolean(family && (!family.owner || !family.supportsCardDeletion));
   $('error').textContent='';
   $('source').textContent='';
   $('editTitle').textContent=item ? t('リンクを編集') : t('カードを追加');
-  options(field('type'),Object.keys(groups),item?.type || type);
+  setEditorTypes(item?.type || type);
   setEditorCategories(groups[field('type').value],item?.category || (category==='すべて' ? '未分類' : category));
   field('url').value=item?.url || '';
   field('url').required=Boolean(family && !family.supportsMonthlyPlans);
@@ -2528,6 +2556,15 @@ function openEditor(item) {
   field('wishlistPoints').value=item?.wishlistPointsManual ? item.points : '';
   syncTravelField();
   field('url').dispatchEvent(new Event('input'));
+  const detailParts = [];
+  if (item?.price !== undefined && item.price !== null && item.price !== '') detailParts.push('金額');
+  if (item?.date || item?.endsOn) detailParts.push('日付');
+  if (item?.noteJa || item?.noteEn) detailParts.push('メモ');
+  if (item?.imageUrl || item?.extraImageUrls?.length) detailParts.push('写真');
+  if (item?.outingPlace) detailParts.push('場所');
+  if (item?.labels?.length) detailParts.push('ラベル');
+  if (item?.travelMinutes !== undefined && item.travelMinutes !== null && item.travelMinutes !== '') detailParts.push('移動時間');
+  $('editorDetailsSummary').textContent = detailParts.length ? t('詳細を追加') + '（入力済み：' + detailParts.join('・') + '）' : t('詳細を追加');
   setEditorStep(Boolean(item));
   $('editor').showModal();
 }
@@ -2831,7 +2868,7 @@ function displaySharedCard() {
   field('url').value = shared.url;
   field('url').dispatchEvent(new Event('input'));
   field('title').value = shared.title;
-  options(field('type'),Object.keys(groups),shared.type);
+  setEditorTypes(shared.type);
   setEditorCategories(groups[shared.type],shared.category);
   suggestEditorCategory = false;
   field('labels').value = shared.labels.join('、');
