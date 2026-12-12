@@ -172,15 +172,15 @@ dialog[open] { animation: dialog-enter .2s ease-out; }
 .loading-deck span:last-child { background:#fff6fb; color:#9e4970; font-size:1.7rem; transform:rotate(9deg) translateX(.35rem); animation:deck-front 1.55s ease-in-out infinite; }
 .family-placeholder { min-height:9rem; border-radius:1.25rem; background:linear-gradient(110deg,#f1ebfa 24%,#faf6fc 48%,#e6e9f8 76%); background-size:220% 100%; animation:loading-glow 2.2s ease-in-out infinite; }
 .family-placeholder:nth-child(2) { animation-delay:.18s; }
-#tabs button,.add-link { transition:transform .16s ease-out; }
-#tabs button:active,.add-link:active { transform:scale(.96); }
+#tabs button,.add-link,#editorTypeButtons button { transition:transform .16s ease-out; }
+#tabs button:active,.add-link:active,#editorTypeButtons button:active { transform:scale(.96); }
 @keyframes deck-back { 50% { transform:rotate(-19deg) translate(-.7rem,-.35rem); } }
 @keyframes deck-front { 50% { transform:rotate(15deg) translate(.65rem,-.55rem); } }
 @keyframes loading-glow { to { background-position:100% 0; } }
 @media (prefers-reduced-motion:reduce) {
   .loading-deck span,.family-placeholder { animation:none !important; }
-  #tabs button,.add-link { transition:none; }
-  #tabs button:active,.add-link:active { transform:none; }
+  #tabs button,.add-link,#editorTypeButtons button { transition:none; }
+  #tabs button:active,.add-link:active,#editorTypeButtons button:active { transform:none; }
 }
 .bar h1 { display:flex; align-items:center; gap:8px; }
 .app-icon { width:36px; height:36px; flex:none; }
@@ -232,16 +232,22 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #editorCategoryButtons button[aria-pressed="true"] { border-color:var(--accent-text); font-weight:700; }
 #editorCategoryButtons button[aria-pressed="true"]::before { content:"✓ " / ""; }
 #editorTypeButtons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
-#editorTypeButtons button { min-height:44px; padding:6px; font-size:.92rem; }
-#editorTypeButtons button[aria-pressed="true"] { border-color:var(--accent-text); font-weight:700; }
-#editorTypeButtons button[aria-pressed="true"]::before { content:"✓ " / ""; }
+#editorTypeButtons button { display:grid; justify-items:center; align-content:center; gap:2px; min-height:64px; padding:8px 4px; border-radius:14px; font-size:.92rem; font-weight:700; background:#f0ebff; color:#523e73; border:2px solid #d9cdf5; box-shadow:0 3px 0 #30224524; }
+#editorTypeButtons button:nth-child(2) { background:#ffedf4; color:#793f58; border-color:#f3cdd9; }
+#editorTypeButtons button:nth-child(3) { background:#e8f6ee; color:#29604b; border-color:#bfe3cf; }
+#editorTypeButtons button::before { font-size:1.15em; line-height:1; }
+#editorTypeButtons button:nth-child(1)::before { content:"✈︎" / ""; }
+#editorTypeButtons button:nth-child(2)::before { content:"♡" / ""; }
+#editorTypeButtons button:nth-child(3)::before { content:"✦" / ""; }
+#editorTypeButtons button[aria-pressed="true"] { border-color:currentColor; }
+#editorTypeButtons button[aria-pressed="true"]::after { content:" ✓"; }
 #listFilters { margin:12px 0; }
 #listFilters summary { cursor:pointer; padding:9px 13px; width:fit-content; border:1px solid var(--line); border-radius:12px; background:#fff; font-weight:700; }
 #categories { margin-top:8px; }
 #tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 20px; }
-#tabs button { display:grid; justify-items:center; align-content:center; gap:4px; min-height:70px; padding:8px 4px; border-radius:16px; font-size:clamp(.86rem,3.5vw,1.1rem); font-weight:750; background:#f0ebff; color:#523e73; border:2px solid transparent; }
-#tabs button:nth-child(2) { background:#ffedf4; color:#793f58; }
-#tabs button:nth-child(3) { background:#e8f6ee; color:#29604b; }
+#tabs button { display:grid; justify-items:center; align-content:center; gap:4px; min-height:70px; padding:8px 4px; border-radius:16px; font-size:clamp(.86rem,3.5vw,1.1rem); font-weight:750; background:#f0ebff; color:#523e73; border:2px solid #d9cdf5; box-shadow:0 3px 0 #30224524; }
+#tabs button:nth-child(2) { background:#ffedf4; color:#793f58; border-color:#f3cdd9; }
+#tabs button:nth-child(3) { background:#e8f6ee; color:#29604b; border-color:#bfe3cf; }
 #tabs button[aria-pressed="true"] { border-color:currentColor; box-shadow:0 3px 0 #30224524; }
 #tabs button::before { content:"✈︎" / ""; font-size:1.25em; line-height:1; }
 #tabs button:nth-child(2)::before { content:"♡" / ""; }
